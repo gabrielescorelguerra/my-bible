@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Literata;src:url(fonts/literata-latin-wght-normal.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:390px;background:#FAF8F5;color:#1E1C19;font-family:Inter,sans-serif;padding:20px 0 12px;-webkit-font-smoothing:antialiased}
+.t{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9A948A;padding:14px 20px 4px}
+.t b{color:#B4532A}
+.top{display:flex;justify-content:flex-end;padding:0 16px;height:44px;align-items:center}
+.ib{width:44px;height:44px;display:grid;place-items:center;color:#6B665E;position:relative}
+.nav{display:flex;border-top:1px solid #E7E2D9;border-bottom:1px solid #E7E2D9;height:60px;margin-top:4px}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:500;color:#9A948A}
+.nav .on{color:#B4532A}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.aa{font:600 19px Literata;letter-spacing:-.02em}.aa small{font:600 14px Literata}
+.bd{position:absolute;top:6px;right:4px;font:600 10px/12px Inter;color:#B4532A}
+</style></head><body>
+<div id="r"></div>
+<script>
+const sets={
+A:{name:'A · Atual',sw:1.6,fill:0,
+ book:'<path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 18.3 4 17.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5-.7 1.5-1.5z"/>',
+ note:'<path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 11h6M9 14.5h6"/>',
+ set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+ tabs:'<rect x="7.5" y="3.5" width="12" height="12" rx="2"/><path d="M4.5 8v9a2.5 2.5 0 002.5 2.5h9"/>'},
+B:{name:'B · Suave (ativo com tom)',sw:1.8,fill:1,
+ book:'<path d="M12 7C10.2 5.6 7.8 5 4.5 5.2v12.6c3.3-.2 5.7.4 7.5 1.8 1.8-1.4 4.2-2 7.5-1.8V5.2C16.2 5 13.8 5.6 12 7z"/><path d="M12 7v12.6"/>',
+ note:'<rect x="5" y="3.5" width="14" height="17" rx="3.5"/><path d="M9 9.5h6M9 13.5h4"/>',
+ set:'<path d="M4.5 7.5h8.5M17 7.5h2.5M4.5 16.5h2.5M11 16.5h8.5"/><circle cx="15" cy="7.5" r="2.3"/><circle cx="9" cy="16.5" r="2.3"/>',
+ search:'<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6l4.2 4.2"/>',
+ tabs:'<rect x="8" y="3.8" width="12" height="12" rx="3.2"/><path d="M4.5 8.5v8.2a3.3 3.3 0 003.3 3.3H16"/>'},
+C:{name:'C · Sólido (ativo cheio)',sw:1.6,fill:2,
+ book:'<path d="M12 7C10.2 5.6 7.8 5 4.5 5.2v12.6c3.3-.2 5.7.4 7.5 1.8 1.8-1.4 4.2-2 7.5-1.8V5.2C16.2 5 13.8 5.6 12 7z"/><path d="M12 7v12.6" stroke-width="1.4"/>',
+ note:'<rect x="5" y="3.5" width="14" height="17" rx="3.5"/><path d="M9 9.5h6M9 13.5h4"/>',
+ set:'<path d="M4.5 7.5h8.5M17 7.5h2.5M4.5 16.5h2.5M11 16.5h8.5"/><circle cx="15" cy="7.5" r="2.3"/><circle cx="9" cy="16.5" r="2.3"/>',
+ search:'<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6l4.2 4.2"/>',
+ tabs:'<rect x="8" y="3.8" width="12" height="12" rx="3.2"/><path d="M4.5 8.5v8.2a3.3 3.3 0 003.3 3.3H16"/>'}};
+const svg=(d,sw,f)=>`<svg viewBox="0 0 24 24" stroke-width="${sw}" ${f?'style="fill:currentColor;fill-opacity:'+f+'"':''}>${d}</svg>`;
+let h='';
+for(const k in sets){const s=sets[k];const fa=s.fill==1?.2:s.fill==2?1:0;
+h+=`<div class="t">${s.name.replace(/^(\w) ·/,'<b>$1</b> ·')}</div><div class="top"><div class="ib">${svg(s.search,s.sw)}</div><div class="ib">${svg(s.tabs,s.sw)}<span class="bd">3</span></div><div class="ib"><span class="aa">A<small>a</small></span></div></div>
+<div class="nav"><div class="on">${svg(s.book,s.sw,fa)}Ler</div><div>${svg(s.note,s.sw)}Notas</div><div>${svg(s.set,s.sw)}Ajustes</div></div>`;}
+document.getElementById('r').innerHTML=h;
+</script></body></html>
