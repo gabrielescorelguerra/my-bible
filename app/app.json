@@ -17,6 +17,12 @@
       },
       "predictiveBackGestureEnabled": false
     },
-    "plugins": ["expo-font"]
+    "plugins": [
+      "expo-font"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
   }
 }

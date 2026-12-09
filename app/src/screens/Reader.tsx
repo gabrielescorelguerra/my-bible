@@ -137,7 +137,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
           backgroundColor: hlIdx !== undefined ? theme.hl[hlIdx] : selected ? theme.soft : undefined,
           textDecorationLine: selected ? 'underline' : 'none',
         }}>
-        <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.68), color: theme.ink3 }}>{sup(v)}</Text>
+        <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: theme.ink3 }}>{sup(v)}</Text>
         {' '}{verses[v - 1]}{' '}
       </Text>
     );
@@ -233,9 +233,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
             {([
               ['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen],
               ['comment', 'Comentar', () => setSheet('comment'), false],
-              ['copy', 'Copiar', async () => { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); setSel([]); }, false],
+              ['copy', 'Copiar', async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, false],
               ['rows', 'Comparar', () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, false],
-              ['share', 'Enviar', () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }); }, false],
+              ['share', 'Enviar', () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }).catch(() => {}); }, false],
             ] as [any, string, () => void, boolean][]).map(([icon, label, fn, on]) => (
               <Pressable key={label} onPress={fn} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed ? 0.5 : 1 })}>
                 <Icon name={icon} size={22} color={on ? theme.accent : theme.ink2} />
