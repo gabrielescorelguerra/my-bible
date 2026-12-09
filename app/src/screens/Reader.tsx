@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, Share, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, ScrollView, ScrollViewInstance, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../store';
@@ -13,6 +13,8 @@ import { versionById } from '../data/versions';
 import { FONT, LINE_HEIGHTS, READ_FONTS } from '../theme';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
+import { EASE_IN, EASE_OUT, usePresence } from '../lib/anim';
+import { bump, tap } from '../lib/haptics';
 
 interface Props {
   onCompare: (r: { book: number; chapter: number; verse: number }) => void;
@@ -45,15 +47,31 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
   const paras = useMemo(() => paragraphs(verses), [verses]);
   const scroll = useRef<ScrollViewInstance>(null);
 
+  const slide = useRef(new Animated.Value(0)).current; // deslocamento horizontal do texto
+  const fade = useRef(new Animated.Value(1)).current;
+  const enterFrom = useRef(0); // lado de onde o novo capítulo entra (−1, 0, +1)
+  const swiping = useRef(false);
+
   const [sel, setSel] = useState<number[]>([]);
   const [colorsOpen, setColorsOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'passage' | 'version' | 'comfort' | 'comment'>(null);
 
-  useEffect(() => { setSel([]); setColorsOpen(false); scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab.id, tab.book, tab.chapter]);
+  useEffect(() => {
+    setSel([]); setColorsOpen(false);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    // entrada do novo capítulo: vem do lado do gesto (ou só fade, se veio de um seletor)
+    slide.setValue(enterFrom.current * 36);
+    fade.setValue(0);
+    Animated.parallel([
+      Animated.timing(slide, { toValue: 0, duration: 240, easing: EASE_OUT, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 200, easing: EASE_OUT, useNativeDriver: true }),
+    ]).start();
+    enterFrom.current = 0;
+  }, [tab.id, tab.book, tab.chapter]);
   useEffect(() => { setNavHidden(sel.length > 0); return () => setNavHidden(false); }, [sel.length]);
 
   useBack(sel.length ? () => { setSel([]); setColorsOpen(false); return true; } : null);
-  const toggle = useCallback((v: number) => setSel((s) => (s.includes(v) ? s.filter((x) => x !== v) : [...s, v].sort((a, b) => a - b))), []);
+  const toggle = useCallback((v: number) => { tap(); setSel((s) => (s.includes(v) ? s.filter((x) => x !== v) : [...s, v].sort((a, b) => a - b))); }, []);
   const keyOf = (v: number) => verseKey(tab.book, tab.chapter, v);
   const fs = settings.fontSize;
   const lh = Math.round(fs * LINE_HEIGHTS[settings.lineHeight]);
@@ -66,8 +84,47 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
     let b = tab.book, c = tab.chapter + d;
     if (c < 1) { b = (b + 65) % 66; c = BOOKS[b].chapters; }
     else if (c > BOOKS[b].chapters) { b = (b + 1) % 66; c = 1; }
+    enterFrom.current = d; // próximo entra pela direita, anterior pela esquerda
     dispatch({ type: 'goto', book: b, chapter: c });
   };
+
+  // deslizar para os lados troca de capítulo
+  const goRef = useRef(goChapter);
+  goRef.current = goChapter;
+  const selectingRef = useRef(false);
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => !selectingRef.current && Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+      onPanResponderGrant: () => { swiping.current = true; },
+      onPanResponderMove: (_e, g) => {
+        slide.setValue(g.dx * 0.45);
+        fade.setValue(1 - Math.min(Math.abs(g.dx) / 320, 0.5));
+      },
+      onPanResponderRelease: (_e, g) => {
+        swiping.current = false;
+        const go = Math.abs(g.dx) > 90 || Math.abs(g.vx) > 0.7;
+        if (!go) {
+          Animated.parallel([
+            Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 22 }),
+            Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }),
+          ]).start();
+          return;
+        }
+        const dir = g.dx < 0 ? 1 : -1; // arrastar para a esquerda = próximo
+        Animated.parallel([
+          Animated.timing(slide, { toValue: -dir * 60, duration: 110, easing: EASE_IN, useNativeDriver: true }),
+          Animated.timing(fade, { toValue: 0, duration: 110, useNativeDriver: true }),
+        ]).start(() => { bump(); goRef.current(dir); });
+      },
+      onPanResponderTerminate: () => {
+        swiping.current = false;
+        Animated.parallel([
+          Animated.spring(slide, { toValue: 0, useNativeDriver: true }),
+          Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }),
+        ]).start();
+      },
+    }),
+  ).current;
   const prevLabel = tab.chapter > 1 ? `${BOOKS[tab.book].name} ${tab.chapter - 1}` : `${BOOKS[(tab.book + 65) % 66].name} ${BOOKS[(tab.book + 65) % 66].chapters}`;
   const nextLabel = tab.chapter < BOOKS[tab.book].chapters ? `${BOOKS[tab.book].name} ${tab.chapter + 1}` : `${BOOKS[(tab.book + 1) % 66].name} 1`;
 
@@ -98,6 +155,8 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
   );
 
   const selecting = sel.length > 0;
+  selectingRef.current = selecting;
+  const bar = usePresence(selecting, 220, 150);
   const hlCurrent = sel.length && sel.every((v) => state.highlights[keyOf(v)] === state.highlights[keyOf(first)]) ? state.highlights[keyOf(first)] : undefined;
 
   return (
@@ -132,7 +191,8 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
         )}
       </View>
 
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: selecting ? 150 : 150 }} showsVerticalScrollIndicator={false}>
+      <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
           <View key={i}>
             <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18 }}>{p.map(verseNode)}</Text>
@@ -149,16 +209,17 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
           </Pressable>
         </View>
       </ScrollView>
+      </Animated.View>
 
       {children}
 
-      {selecting && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
+      {bar.mounted && (
+        <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
           {colorsOpen && (
             <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingHorizontal: 20, height: 54, borderBottomWidth: 1, borderBottomColor: theme.line }}>
               {theme.hl.map((c, i) => (
                 <Pressable key={i} hitSlop={6} accessibilityLabel={`Destacar cor ${i + 1}`}
-                  onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
+                  onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
                   style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: hlCurrent === i ? 2 : 0, borderColor: theme.accent }} />
               ))}
               <Pressable hitSlop={6} accessibilityLabel="Remover destaque"
@@ -182,7 +243,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
               </Pressable>
             ))}
           </View>
-        </View>
+        </Animated.View>
       )}
 
       <PassageSheet visible={sheet === 'passage'} onClose={() => setSheet(null)} book={tab.book} chapter={tab.chapter} onPick={(b, c) => dispatch({ type: 'goto', book: b, chapter: c })} />

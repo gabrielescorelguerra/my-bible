@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Keyboard, Modal, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, Dimensions } from 'react-native';
+import { Animated, BackHandler, Keyboard, Modal, PanResponder, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { FONT } from '../theme';
+import { usePresence } from '../lib/anim';
 
 /** Texto de interface (sans). */
 export function UIText({ weight = 'regular', size = 15, color, style, ...rest }: TextProps & { weight?: 'regular' | 'med' | 'semi' | 'bold'; size?: number; color?: string }) {
@@ -26,31 +27,41 @@ export function Hairline({ style }: { style?: ViewStyle }) {
   return <View style={[{ height: StyleSheet.hairlineWidth * 1.5, backgroundColor: theme.line }, style]} />;
 }
 
-/** Sheet inferior com fundo escurecido. */
+/** Sheet inferior: entra deslizando, fecha tocando fora ou arrastando a alça para baixo. */
 export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible: boolean; onClose: () => void; children: React.ReactNode; maxHeight?: number }) {
   const { theme } = useStore();
   const insets = useSafeAreaInsets();
-  const [shown, setShown] = useState(visible);
-  const t = useRef(new Animated.Value(0)).current;
+  const { mounted, v } = usePresence(visible, 260, 190);
+  const drag = useRef(new Animated.Value(0)).current;
   const [kb, setKb] = useState(0);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const a = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
     const b = Keyboard.addListener('keyboardDidHide', () => setKb(0));
     return () => { a.remove(); b.remove(); };
   }, []);
-  useEffect(() => {
-    if (visible) {
-      setShown(true);
-      Animated.timing(t, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    } else if (shown) {
-      Animated.timing(t, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setShown(false));
-    }
-  }, [visible]);
-  if (!shown) return null;
+  useEffect(() => { if (visible) drag.setValue(0); }, [visible]);
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 4,
+      onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 90 || g.vy > 0.9) closeRef.current();
+        else Animated.spring(drag, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start(),
+    }),
+  ).current;
+
+  if (!mounted) return null;
   const H = Dimensions.get('window').height;
+  const dragFade = drag.interpolate({ inputRange: [0, 300], outputRange: [1, 0.4], extrapolate: 'clamp' });
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: t }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: Animated.multiply(v, dragFade) }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
       </Animated.View>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -58,9 +69,11 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible
           style={{
             position: 'absolute', left: 0, right: 0, bottom: kb, maxHeight: H * maxHeight,
             backgroundColor: theme.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: kb ? 8 : insets.bottom + 8,
-            transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [H * 0.4, 0] }) }],
+            transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [H * 0.35, 0] }), drag) }],
           }}>
-          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginTop: 8, marginBottom: 6 }} />
+          <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Arraste para fechar">
+            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />
+          </View>
           {children}
         </Animated.View>
       </View>

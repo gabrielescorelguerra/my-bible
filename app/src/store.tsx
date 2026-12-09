@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useReducer, useRe
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { THEMES, Theme, ThemeId, ReadFontId, LineHeightId } from './theme';
 import { BOOKS } from './data/books';
+import { setHapticsEnabled } from './lib/haptics';
 
 export interface Settings {
   theme: ThemeId;
@@ -10,6 +11,7 @@ export interface Settings {
   readFont: ReadFontId;
   version: string;
   compare: string[]; // versões exibidas na comparação
+  haptics: boolean;
 }
 export interface TabState { id: string; book: number; chapter: number; version: string }
 export interface Note { id: string; book: number; chapter: number; v1?: number; v2?: number; text: string; created: number; updated: number }
@@ -29,7 +31,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { theme: 'claro', fontSize: 19, lineHeight: 'normal', readFont: 'literata', version: 'acf', compare: ['acf', 'ara', 'kjv'] },
+    settings: { theme: 'claro', fontSize: 19, lineHeight: 'normal', readFont: 'literata', version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},
@@ -126,6 +128,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       AsyncStorage.setItem(KEY, JSON.stringify(rest)).catch(() => {});
     }, 400);
   }, [state]);
+
+  useEffect(() => { setHapticsEnabled(state.settings.haptics !== false); }, [state.settings.haptics]);
 
   const value = useMemo<Ctx>(() => {
     const tab = state.tabs.find((t) => t.id === state.active) ?? state.tabs[0];

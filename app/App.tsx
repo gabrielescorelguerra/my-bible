@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Animated, BackHandler, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { StoreProvider, useStore } from './src/store';
@@ -13,6 +13,8 @@ import { NotesScreen } from './src/screens/Notes';
 import { NoteEditor } from './src/screens/NoteEditor';
 import { SettingsScreen } from './src/screens/Settings';
 import { Ref } from './src/data/bible';
+import { EASE_IN, EASE_OUT } from './src/lib/anim';
+import { bump, tap } from './src/lib/haptics';
 
 type Route =
   | { name: 'compare'; book: number; chapter: number; verse: number }
@@ -20,39 +22,72 @@ type Route =
   | { name: 'search' }
   | { name: 'note'; id: string };
 
-/** Tela empilhada com entrada suave. */
-function Pushed({ children }: { children: React.ReactNode }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-  return (
-    <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }}>
-      {children}
-    </Animated.View>
-  );
-}
+interface Layer { key: string; route: Route; anim: Animated.Value; closing: boolean }
+const TAB_IDS: TabId[] = ['ler', 'notas', 'ajustes'];
 
 function Shell() {
   const { dispatch, theme, state, newId } = useStore();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TabId>('ler');
-  const [stack, setStack] = useState<Route[]>([]);
-  const [navHidden, setNavHidden] = useState(false);
-  const push = (r: Route) => setStack((s) => [...s, r]);
-  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const [visited, setVisited] = useState<Record<TabId, boolean>>({ ler: true, notas: false, ajustes: false });
+  const [layers, setLayers] = useState<Layer[]>([]);
+  const layersRef = useRef<Layer[]>([]);
+  layersRef.current = layers;
+  const [selecting, setSelecting] = useState(false);
+
+  const tabAnim = useRef<Record<TabId, Animated.Value>>({ ler: new Animated.Value(1), notas: new Animated.Value(0), ajustes: new Animated.Value(0) }).current;
+  const navH = 58 + insets.bottom + 1;
+  const navAnim = useRef(new Animated.Value(navH)).current;
+  const navHidden = selecting || layers.length > 0;
+  useEffect(() => {
+    Animated.timing(navAnim, { toValue: navHidden ? 0 : navH, duration: 200, easing: EASE_OUT, useNativeDriver: false }).start();
+  }, [navHidden, navH]);
+
+  const changeTab = useCallback((next: TabId) => {
+    if (next === tab) return;
+    tap();
+    setVisited((v) => ({ ...v, [next]: true }));
+    Animated.parallel([
+      Animated.timing(tabAnim[tab], { toValue: 0, duration: 130, easing: EASE_IN, useNativeDriver: true }),
+      Animated.timing(tabAnim[next], { toValue: 1, duration: 230, easing: EASE_OUT, useNativeDriver: true }),
+    ]).start();
+    setTab(next);
+  }, [tab]);
+
+  const push = useCallback((route: Route) => {
+    const anim = new Animated.Value(0);
+    setLayers((l) => [...l, { key: newId(), route, anim, closing: false }]);
+    Animated.timing(anim, { toValue: 1, duration: 280, easing: EASE_OUT, useNativeDriver: true }).start();
+  }, []);
+
+  const pop = useCallback(() => {
+    const cur = layersRef.current;
+    let i = cur.length - 1;
+    while (i >= 0 && cur[i].closing) i--;
+    if (i < 0) return;
+    const L = cur[i];
+    setLayers((l) => l.map((x) => (x.key === L.key ? { ...x, closing: true } : x)));
+    Animated.timing(L.anim, { toValue: 0, duration: 210, easing: EASE_IN, useNativeDriver: true }).start(() => {
+      setLayers((l) => l.filter((x) => x.key !== L.key));
+    });
+  }, []);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length) { pop(); return true; }
-      if (tab !== 'ler') { setTab('ler'); return true; }
+      if (layersRef.current.some((l) => !l.closing)) { pop(); return true; }
+      if (tab !== 'ler') { changeTab('ler'); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [stack.length, tab]);
+  }, [tab, changeTab, pop]);
 
   const goRef = (r: Ref, newTab = false) => {
     if (newTab) dispatch({ type: 'newTab', book: r.book, chapter: r.chapter });
     else dispatch({ type: 'goto', book: r.book, chapter: r.chapter });
-    setStack([]);
-    setTab('ler');
+    bump();
+    layersRef.current.forEach((l) => l.anim.stopAnimation());
+    setLayers([]);
+    if (tab !== 'ler') changeTab('ler');
   };
 
   const newNote = () => {
@@ -63,27 +98,47 @@ function Shell() {
     push({ name: 'note', id });
   };
 
-  const top = stack[stack.length - 1];
+  const active = layers.filter((l) => !l.closing);
+  const topAnim = layers.length ? layers[layers.length - 1].anim : null;
+  const baseStyle = topAnim
+    ? { opacity: topAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }), transform: [{ translateX: topAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -22] }) }] }
+    : null;
+
+  const renderTab = (id: TabId) => {
+    if (!visited[id]) return null;
+    const a = tabAnim[id];
+    return (
+      <Animated.View key={id} pointerEvents={tab === id ? 'auto' : 'none'} importantForAccessibility={tab === id ? 'auto' : 'no-hide-descendants'}
+        style={[StyleSheet.absoluteFill, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
+        {id === 'ler' && (
+          <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
+            onOpenRef={(r) => goRef(r, true)} setNavHidden={setSelecting} />
+        )}
+        {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} />}
+        {id === 'ajustes' && <SettingsScreen />}
+      </Animated.View>
+    );
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, display: tab === 'ler' ? 'flex' : 'none' }}>
-          <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
-            onOpenRef={(r) => goRef(r, true)} setNavHidden={setNavHidden} />
-        </View>
-        {tab === 'notas' && <NotesScreen onOpen={(id) => push({ name: 'note', id })} onNew={newNote} />}
-        {tab === 'ajustes' && <SettingsScreen />}
-        {top && (
-          <Pushed key={stack.length + top.name}>
-            {top.name === 'compare' && <Compare book={top.book} chapter={top.chapter} verse={top.verse} onBack={pop} />}
-            {top.name === 'tabs' && <TabsScreen onClose={pop} />}
-            {top.name === 'search' && <Search onBack={pop} onPick={(r) => goRef(r)} />}
-            {top.name === 'note' && <NoteEditor id={top.id} onBack={pop} onOpenRef={(r) => goRef(r, true)} onOpenPassage={(r) => goRef(r)} />}
-          </Pushed>
-        )}
+        <Animated.View style={[{ flex: 1 }, baseStyle]} pointerEvents={active.length ? 'none' : 'auto'}>
+          {TAB_IDS.map(renderTab)}
+        </Animated.View>
+        {layers.map((l) => (
+          <Animated.View key={l.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: l.anim, transform: [{ translateX: l.anim.interpolate({ inputRange: [0, 1], outputRange: [44, 0] }) }] }]}>
+            {l.route.name === 'compare' && <Compare book={l.route.book} chapter={l.route.chapter} verse={l.route.verse} onBack={pop} />}
+            {l.route.name === 'tabs' && <TabsScreen onClose={pop} />}
+            {l.route.name === 'search' && <Search onBack={pop} onPick={(r) => goRef(r)} />}
+            {l.route.name === 'note' && <NoteEditor id={l.route.id} onBack={pop} onOpenRef={(r) => goRef(r, true)} onOpenPassage={(r) => goRef(r)} />}
+          </Animated.View>
+        ))}
       </View>
-      {!navHidden && !stack.length && <BottomNav value={tab} onChange={setTab} />}
+      <Animated.View style={{ height: navAnim, overflow: 'hidden' }}>
+        <BottomNav value={tab} onChange={changeTab} />
+      </Animated.View>
     </View>
   );
 }

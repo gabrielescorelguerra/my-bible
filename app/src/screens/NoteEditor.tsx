@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { IconButton, UIText } from '../components/ui';
+import { IconButton, Sheet, UIText, Hairline } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { refLabel, Ref } from '../data/bible';
 import { versionById } from '../data/versions';
 import { renderLinked } from '../lib/linked';
 import { noteQuote, fmtDate } from './Notes';
 import { FONT, READ_FONTS } from '../theme';
+import { EASE_OUT } from '../lib/anim';
 
 export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: string; onBack: () => void; onOpenRef: (r: Ref) => void; onOpenPassage: (r: Ref) => void }) {
   const { state, dispatch, theme } = useStore();
@@ -17,8 +18,12 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
   const rf = READ_FONTS[state.settings.readFont];
   const [text, setText] = useState(note?.text ?? '');
   const [editing, setEditing] = useState(!note?.text);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   const textRef = useRef(text);
   textRef.current = text;
+  const chev = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(chev, { toValue: quoteOpen ? 1 : 0, duration: 200, easing: EASE_OUT, useNativeDriver: true }).start(); }, [quoteOpen]);
 
   // salva ao sair; nota vazia é descartada
   useEffect(() => () => {
@@ -31,10 +36,12 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
 
   if (!note) return null;
   const linkStyle = { color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline' as const };
+  const passage: Ref = { book: note.book, chapter: note.chapter, verse: note.v1 };
   const confirmDelete = () => Alert.alert('Excluir nota?', 'Esta ação não pode ser desfeita.', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Excluir', style: 'destructive', onPress: () => { setText(''); textRef.current = ''; dispatch({ type: 'noteDelete', id }); onBack(); } },
+    { text: 'Excluir', style: 'destructive', onPress: () => { textRef.current = ''; dispatch({ type: 'noteDelete', id }); onBack(); } },
   ]);
+  const bodyStyle = { fontFamily: rf.regular, fontSize: 20, lineHeight: 33, color: theme.ink };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -46,28 +53,52 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
         {editing && text.trim() ? (
           <Pressable onPress={() => setEditing(false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><UIText color={theme.accent} weight="semi">Concluir</UIText></Pressable>
         ) : null}
-        <IconButton label="Abrir passagem" onPress={() => onOpenPassage({ book: note.book, chapter: note.chapter, verse: note.v1 })}><Icon name="open" color={theme.ink2} size={22} /></IconButton>
-        <IconButton label="Excluir nota" onPress={confirmDelete}><Icon name="trash" color={theme.ink2} size={22} /></IconButton>
+        <IconButton label="Mais opções" onPress={() => setMenu(true)}><Icon name="more" color={theme.ink2} /></IconButton>
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 60 }}>
-        <View style={{ marginHorizontal: 24, marginTop: 8, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: theme.line }}>
-          <UIText size={11.5} weight="semi" color={theme.ink3} style={{ letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 4 }}>
-            {refLabel(note.book, note.chapter, note.v1, note.v2)} · {versionById(state.settings.version).code}
-          </UIText>
-          <Text style={{ fontFamily: rf.regular, fontSize: 13.5, lineHeight: 20, color: theme.ink3 }} numberOfLines={5}>{noteQuote(note, state.settings.version)}</Text>
-        </View>
-        <View style={{ paddingHorizontal: 24, paddingTop: 24 }}>
+
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 80 }}>
+        <Pressable onPress={() => setQuoteOpen((o) => !o)} accessibilityLabel={quoteOpen ? 'Recolher passagem' : 'Mostrar passagem completa'}
+          style={{ marginHorizontal: 24, marginTop: 4, paddingVertical: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <UIText size={12} weight="semi" color={theme.ink2} style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>
+              {refLabel(note.book, note.chapter, note.v1, note.v2)} · {versionById(state.settings.version).code}
+            </UIText>
+            <Animated.View style={{ transform: [{ rotate: chev.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+              <Icon name="chevDown" size={14} color={theme.ink3} strokeWidth={2} />
+            </Animated.View>
+          </View>
+          <Text numberOfLines={quoteOpen ? undefined : 1} style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 21, color: theme.ink3, marginTop: 5 }}>
+            {noteQuote(note, state.settings.version)}
+          </Text>
+        </Pressable>
+        <Hairline style={{ marginHorizontal: 24 }} />
+
+        <View style={{ paddingHorizontal: 24, paddingTop: 22 }}>
           {editing ? (
-            <TextInput autoFocus value={text} onChangeText={setText} multiline placeholder="Escreva sua nota…" placeholderTextColor={theme.ink3}
-              style={{ fontFamily: rf.regular, fontSize: 19, lineHeight: 31, color: theme.ink, padding: 0, textAlignVertical: 'top', minHeight: 200 }} />
+            <TextInput autoFocus value={text} onChangeText={setText} multiline scrollEnabled={false} placeholder="Escreva sua nota…" placeholderTextColor={theme.ink3}
+              style={[bodyStyle, { padding: 0, textAlignVertical: 'top', minHeight: 320 }]} />
           ) : (
-            <Pressable onPress={() => setEditing(true)}>
-              <Text style={{ fontFamily: rf.regular, fontSize: 19, lineHeight: 31, color: theme.ink }}>{renderLinked(text, onOpenRef, linkStyle)}</Text>
+            <Pressable onPress={() => setEditing(true)} style={{ minHeight: 320 }}>
+              <Text style={bodyStyle}>{renderLinked(text, onOpenRef, linkStyle)}</Text>
             </Pressable>
           )}
-          <UIText size={12} color={theme.ink3} style={{ marginTop: 22 }}>{fmtDate(note.created)}{note.updated !== note.created ? ` · editada ${fmtDate(note.updated)}` : ''}</UIText>
         </View>
       </ScrollView>
+
+      <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 10 }}>
+        <UIText size={12} color={theme.ink3}>{fmtDate(note.created)}{note.updated !== note.created ? ` · editada ${fmtDate(note.updated)}` : ''}</UIText>
+      </View>
+
+      <Sheet visible={menu} onClose={() => setMenu(false)} maxHeight={0.4}>
+        <Hairline />
+        <Pressable onPress={() => { setMenu(false); onOpenPassage(passage); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
+          <Icon name="open" color={theme.ink2} size={22} /><UIText size={16}>Abrir passagem na leitura</UIText>
+        </Pressable>
+        <Hairline />
+        <Pressable onPress={() => { setMenu(false); setTimeout(confirmDelete, 220); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
+          <Icon name="trash" color={theme.accent} size={22} /><UIText size={16} color={theme.accent}>Excluir nota</UIText>
+        </Pressable>
+      </Sheet>
     </View>
   );
 }

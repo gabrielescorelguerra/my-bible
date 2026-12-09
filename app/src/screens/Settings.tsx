@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { UIText, Hairline } from '../components/ui';
@@ -24,9 +24,18 @@ export function SettingsScreen() {
           <UIText weight="semi">{versionById(state.settings.version).name}</UIText>
         </Pressable>
         <Hairline />
+        <View style={{ paddingHorizontal: 20, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, paddingRight: 16 }}>
+            <UIText color={theme.ink2} size={14}>Vibração suave</UIText>
+            <UIText color={theme.ink3} size={12} style={{ marginTop: 2 }}>Ao selecionar versículos e trocar de capítulo</UIText>
+          </View>
+          <Switch value={state.settings.haptics} onValueChange={(v) => dispatch({ type: 'settings', patch: { haptics: v } })}
+            trackColor={{ false: theme.line, true: theme.accent }} thumbColor={theme.surface} />
+        </View>
+        <Hairline />
         {section('Sobre')}
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.1{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases). Tudo funciona offline.
+          Minha Bíblia · versão 0.2{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases). Tudo funciona offline.
         </UIText>
       </ScrollView>
       <VersionSheet visible={pick} onClose={() => setPick(false)} current={state.settings.version} title="Versão padrão"
