@@ -10,7 +10,12 @@ export interface Settings extends Appearance {
   compare: string[]; // versões exibidas na comparação
   haptics: boolean;
   listen: boolean; // detecção de fala (microfone)
+  quickHighlight: boolean; // cores de grifo direto na seleção
 }
+export interface HlColor { color: string; name: string }
+export const DEFAULT_HL: HlColor[] = [
+  { color: '#F2C94C', name: 'Amarelo' }, { color: '#6FCF7F', name: 'Verde' }, { color: '#5B9BE0', name: 'Azul' }, { color: '#9B7FE0', name: 'Lilás' },
+];
 export interface TabState { id: string; book: number; chapter: number; version: string }
 export interface Note { id: string; book: number; chapter: number; v1?: number; v2?: number; text: string; created: number; updated: number }
 export interface State {
@@ -22,6 +27,7 @@ export interface State {
   comments: Record<string, string>;
   notes: Note[];
   presets: Preset[]; // presets do usuário
+  hlPalette: HlColor[]; // cores de grifo (índice = valor em highlights), com nome/categoria
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -30,13 +36,14 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},
     comments: {},
     notes: [],
     presets: [],
+    hlPalette: DEFAULT_HL,
   };
 };
 
@@ -49,6 +56,9 @@ type Action =
   | { type: 'selectTab'; id: string }
   | { type: 'closeTab'; id: string }
   | { type: 'highlight'; keys: string[]; color: number | null }
+  | { type: 'hlEdit'; index: number; patch: Partial<HlColor> }
+  | { type: 'hlAdd'; color: string; name: string }
+  | { type: 'hlRemove'; index: number }
   | { type: 'comment'; key: string; text: string }
   | { type: 'noteSave'; note: Note }
   | { type: 'noteDelete'; id: string }
@@ -87,6 +97,14 @@ function reducer(s: State, a: Action): State {
       const h = { ...s.highlights };
       a.keys.forEach((k) => (a.color === null ? delete h[k] : (h[k] = a.color!)));
       return { ...s, highlights: h };
+    }
+    case 'hlEdit': return { ...s, hlPalette: s.hlPalette.map((c, i) => (i === a.index ? { ...c, ...a.patch } : c)) };
+    case 'hlAdd': return s.hlPalette.length >= 8 ? s : { ...s, hlPalette: [...s.hlPalette, { color: a.color, name: a.name }] };
+    case 'hlRemove': {
+      if (s.hlPalette.length <= 1) return s;
+      const h: Record<string, number> = {};
+      Object.entries(s.highlights).forEach(([k, v]) => { if (v !== a.index) h[k] = v > a.index ? v - 1 : v; });
+      return { ...s, hlPalette: s.hlPalette.filter((_, i) => i !== a.index), highlights: h };
     }
     case 'comment': {
       const c = { ...s.comments };

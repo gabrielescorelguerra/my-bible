@@ -94,3 +94,12 @@ export const READ_FONTS: Record<ReadFontId, RF> = {
 
 export const LINE_HEIGHTS = { justo: 1.5, normal: 1.68, amplo: 1.9 } as const;
 export type LineHeightId = keyof typeof LINE_HEIGHTS;
+
+/** Cor base escolhida pelo usuário -> fundo suave de grifo, adequado ao tema (mistura com o fundo). */
+export function hlBg(base: string | undefined, t: { bg: string; dark?: boolean }): string | undefined {
+  if (!base || !/^#[0-9a-f]{6}$/i.test(base) || !/^#[0-9a-f]{6}$/i.test(t.bg)) return base;
+  const w = t.dark ? 0.38 : 0.5;
+  const a = parseInt(base.slice(1), 16), b = parseInt(t.bg.slice(1), 16);
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * w + ((b >> sh) & 255) * (1 - w));
+  return '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('');
+}

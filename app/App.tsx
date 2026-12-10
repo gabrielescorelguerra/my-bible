@@ -121,7 +121,7 @@ function Shell() {
           <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
             onOpenRef={(r) => goRef(r, true)} setNavHidden={setSelecting} />
         )}
-        {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} />}
+        {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} onGo={(r) => goRef(r)} />}
         {id === 'ajustes' && <SettingsScreen />}
       </Animated.View>
     );

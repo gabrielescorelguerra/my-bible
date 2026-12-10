@@ -6,13 +6,11 @@ import { UIText, Hairline, Segmented, Sheet } from '../components/ui';
 import { VersionSheet } from '../components/Sheets';
 import { Icon } from '../components/Icon';
 import { versionById } from '../data/versions';
-import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId } from '../theme';
+import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId, hlBg } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
+import { ColorSheet, isHex, lum } from '../components/ColorSheet';
 
-const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
-const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-const PALETTE = ['#B4532A', '#D2691E', '#C9A227', '#8A9A2B', '#2E7D5B', '#1F8A8A', '#2F6F8F', '#3A5FB0', '#5B4FC4', '#7A4E8C', '#A33A5C', '#C0392B', '#E36A4F', '#E8A33D', '#6CC59B', '#4FB3D9', '#7F9FE6', '#A99BE0', '#E58AA8', '#6B6B6B'];
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
 
 /** Linha de configuração: título e apoio à esquerda, controle à direita. */
@@ -47,7 +45,7 @@ function Preview() {
     <View style={{ backgroundColor: theme.bg, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 }}>
       <View style={{ backgroundColor: theme.soft, borderRadius: theme.r.md, paddingVertical: 14, paddingHorizontal: Math.min(MARGINS[s.margins], 28) }}>
         <Text numberOfLines={4} style={{ fontFamily: rf.regular, fontSize: s.fontSize, lineHeight: lh, color: theme.ink, textAlign: s.align === 'justificado' ? 'justify' : 'left' }}>
-          {num}Porque Deus amou o mundo de tal maneira que <Text style={{ backgroundColor: theme.hl[0] }}>deu o seu Filho unigênito</Text>, para que todo aquele que nele crê não pereça.{' '}
+          {num}Porque Deus amou o mundo de tal maneira que <Text style={{ backgroundColor: hlBg(state.hlPalette[0]?.color, theme) }}>deu o seu Filho unigênito</Text>, para que todo aquele que nele crê não pereça.{' '}
           <Text style={{ color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline', fontSize: 14 }}>Rm 5:8</Text>
         </Text>
       </View>
@@ -62,6 +60,7 @@ export function SettingsScreen() {
   const [pickVersion, setPickVersion] = useState(false);
   const [naming, setNaming] = useState(false);
   const [custom, setCustom] = useState(false);
+  const [hlEdit, setHlEdit] = useState<number | null>(null); // -1 = nova cor
   const [hex, setHex] = useState('#B4532A');
   const [name, setName] = useState('');
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
@@ -230,6 +229,35 @@ export function SettingsScreen() {
         <Hairline />
         <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
 
+        <Section title="Grifos" />
+        <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
+        <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 8, lineHeight: 17 }}>
+          Dê um nome a cada cor para usá-la como categoria (ex.: Fé, Esperança, Promessa). Em Notas › Grifos você vê os versículos agrupados por nome.
+        </UIText>
+        {state.hlPalette.map((c, i) => (
+          <View key={i}>
+            <Hairline />
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, minHeight: 56, gap: 12 }}>
+              <Pressable onPress={() => setHlEdit(i)} accessibilityLabel={`Mudar cor ${c.name}`} hitSlop={6}
+                style={{ width: 36, height: 36, borderRadius: theme.r.sm, backgroundColor: hlBg(c.color, theme), borderWidth: 1, borderColor: theme.line }} />
+              <TextInput value={c.name} onChangeText={(t) => dispatch({ type: 'hlEdit', index: i, patch: { name: t } })} maxLength={24} placeholder="Nome (categoria)" placeholderTextColor={theme.ink3}
+                style={{ flex: 1, fontFamily: FONT.sans, fontSize: 16, color: theme.ink, height: 48 }} />
+              {state.hlPalette.length > 1 && (
+                <Pressable onPress={() => Alert.alert('Remover esta cor?', `Os grifos “${c.name}” serão removidos dos versículos.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Remover', style: 'destructive', onPress: () => dispatch({ type: 'hlRemove', index: i }) }])}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Remover cor ${c.name}`}>
+                  <Icon name="trash" size={20} color={theme.ink3} />
+                </Pressable>
+              )}
+            </View>
+          </View>
+        ))}
+        <Hairline />
+        {state.hlPalette.length < 8 && (
+          <Pressable onPress={() => setHlEdit(-1)} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
+            <UIText size={14} weight="semi" color={theme.accent}>+ Adicionar cor</UIText>
+          </Pressable>
+        )}
+
         <Section title="Detecção de fala" />
         <Row title="Ouvir e abrir versículos" hint={Platform.OS === 'android' ? 'Usa o microfone com o app aberto. Diga “João três dezesseis” e aparece um aviso para abrir em nova aba.' : 'Disponível apenas no app Android.'}>
           {sw(s.listen && Platform.OS === 'android', (v) => set({ listen: v }))}
@@ -243,34 +271,15 @@ export function SettingsScreen() {
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.4{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.5{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
       </ScrollView>
 
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />
-      <Sheet visible={custom} onClose={() => setCustom(false)} maxHeight={0.7}>
-        <View style={{ paddingHorizontal: 20, gap: 14 }}>
-          <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Cor personalizada</UIText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {PALETTE.map((c) => (
-              <Pressable key={c} onPress={() => setHex(c)} accessibilityLabel={`Cor ${c}`} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: hex.toLowerCase() === c.toLowerCase() ? 3 : 0, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-                {hex.toLowerCase() === c.toLowerCase() && <Icon name="check" size={18} color={lum(c) > 0.5 ? '#000' : '#fff'} strokeWidth={2.4} />}
-              </Pressable>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: isHex(hex) ? hex : theme.line }} />
-            <TextInput value={hex} onChangeText={(t) => setHex(t.startsWith('#') ? t : '#' + t)} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="#RRGGBB" placeholderTextColor={theme.ink3}
-              style={{ flex: 1, fontFamily: FONT.sans, fontSize: 17, color: theme.ink, height: 48, borderBottomWidth: 1, borderBottomColor: theme.line }} />
-            <Text style={{ fontFamily: FONT.sansSemi, fontSize: 15, color: isHex(hex) ? hex : theme.ink3, textDecorationLine: 'underline' }}>Rm 5:8</Text>
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <Pressable disabled={!isHex(hex)} onPress={() => { set({ accent: hex.toUpperCase() }); setCustom(false); }} style={{ minHeight: 44, justifyContent: 'center', opacity: isHex(hex) ? 1 : 0.4 }}>
-              <UIText color={theme.accent} weight="semi" size={15}>Aplicar</UIText>
-            </Pressable>
-          </View>
-        </View>
-      </Sheet>
+      <ColorSheet visible={custom} onClose={() => setCustom(false)} initial={hex} title="Cor personalizada" onApply={(h) => set({ accent: h })} />
+      <ColorSheet visible={hlEdit !== null} onClose={() => setHlEdit(null)} initial={hlEdit !== null && hlEdit >= 0 ? state.hlPalette[hlEdit]?.color ?? '#F2C94C' : '#F2C94C'} title="Cor do grifo"
+        preview={(h) => <Text style={{ backgroundColor: hlBg(h, theme), color: theme.ink, fontFamily: FONT.sans, fontSize: 15, paddingHorizontal: 4 }}>texto grifado</Text>}
+        onApply={(h) => { if (hlEdit === -1) dispatch({ type: 'hlAdd', color: h, name: 'Nova cor' }); else if (hlEdit !== null) dispatch({ type: 'hlEdit', index: hlEdit, patch: { color: h } }); }} />
       <Sheet visible={naming} onClose={() => setNaming(false)} maxHeight={0.5}>
         <View style={{ paddingHorizontal: 20 }}>
           <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Salvar preset</UIText>

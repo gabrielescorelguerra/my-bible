@@ -10,7 +10,7 @@ import { Comfort } from '../components/Comfort';
 import { loadChapter, refLabel, verseKey, Ref } from '../data/bible';
 import { BOOKS } from '../data/books';
 import { versionById } from '../data/versions';
-import { FONT, LINE_HEIGHTS, READ_FONTS } from '../theme';
+import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
 import { EASE_IN, EASE_OUT, usePresence } from '../lib/anim';
@@ -37,8 +37,6 @@ function paragraphs(verses: string[]): number[][] {
   if (cur.length) out.push(cur);
   return out;
 }
-
-const HL_NAMES = ['Amarelo', 'Verde', 'Azul', 'Lilás'];
 
 export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, children }: Props) {
   const { state, dispatch, theme, tab } = useStore();
@@ -136,7 +134,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
     return (
       <Text key={v} onPress={() => toggle(v)} suppressHighlighting
         style={{
-          backgroundColor: hlIdx !== undefined ? theme.hl[hlIdx] : selected ? theme.soft : undefined,
+          backgroundColor: hlIdx !== undefined ? hlBg(state.hlPalette[hlIdx]?.color, theme) : selected ? theme.soft : undefined,
           textDecorationLine: selected ? 'underline' : 'none',
         }}>
         <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: theme.ink3 }}>{sup(v)}</Text>
@@ -156,6 +154,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
     </Pressable>
   );
 
+  const quick = state.settings.quickHighlight;
   const selecting = sel.length > 0;
   selectingRef.current = selecting;
   const bar = usePresence(selecting, 220, 150);
@@ -194,7 +193,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
       </View>
 
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
           <View key={i}>
             <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
@@ -217,9 +216,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
 
       {bar.mounted && (
         <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
-          {colorsOpen && (
-            <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.line }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          {(colorsOpen || quick) && (
+            <View style={{ paddingHorizontal: 20, paddingTop: quick ? 10 : 14, paddingBottom: quick ? 10 : 16, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: quick ? 6 : 12 }}>
                 <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar {sel.length > 1 ? `${sel.length} versículos` : 'versículo'}</UIText>
                 {sel.some((v) => state.highlights[keyOf(v)] !== undefined) && (
                   <Pressable hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
@@ -228,26 +227,26 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
                   </Pressable>
                 )}
               </View>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                {theme.hl.map((c, i) => {
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {state.hlPalette.map((c, i) => {
                   const cur = hlCurrent === i;
                   return (
-                    <Pressable key={i} accessibilityLabel={`Grifar de ${HL_NAMES[i]}`}
+                    <Pressable key={i} accessibilityLabel={`Grifar: ${c.name}`}
                       onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
-                      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
-                      <View style={{ width: '100%', height: 46, borderRadius: theme.r.sm, backgroundColor: c, borderWidth: cur ? 2 : 1, borderColor: cur ? theme.accent : theme.line, alignItems: 'center', justifyContent: 'center' }}>
-                        {cur ? <Icon name="check" size={20} color={theme.ink} /> : <Text style={{ fontFamily: rf.regular, fontSize: 17, color: theme.ink }}>Aa</Text>}
+                      style={({ pressed }) => ({ alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1, minWidth: 64 })}>
+                      <View style={{ width: '100%', height: quick ? 38 : 46, borderRadius: theme.r.sm, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.accent : theme.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
+                        {cur ? <Icon name="check" size={18} color={theme.ink} /> : <Text style={{ fontFamily: rf.regular, fontSize: 16, color: theme.ink }}>Aa</Text>}
                       </View>
-                      <UIText size={11.5} weight={cur ? 'semi' : 'med'} color={cur ? theme.ink : theme.ink2}>{HL_NAMES[i]}</UIText>
+                      <UIText size={11} weight={cur ? 'semi' : 'med'} color={cur ? theme.ink : theme.ink2} numberOfLines={1} style={{ maxWidth: 84 }}>{c.name || 'Sem nome'}</UIText>
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             </View>
           )}
           <View style={{ flexDirection: 'row', height: 58 }}>
             {([
-              ['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen],
+              ...(quick ? [] : [['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen]]),
               ['comment', 'Comentar', () => setSheet('comment'), false],
               ['copy', 'Copiar', async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, false],
               ['rows', 'Comparar', () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, false],
