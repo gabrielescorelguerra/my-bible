@@ -68,7 +68,7 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible
         <Animated.View
           style={{
             position: 'absolute', left: 0, right: 0, bottom: kb, maxHeight: H * maxHeight,
-            backgroundColor: theme.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: kb ? 8 : insets.bottom + 8,
+            backgroundColor: theme.bg, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: kb ? 8 : insets.bottom + 8,
             transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [H * 0.35, 0] }), drag) }],
           }}>
           <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Arraste para fechar">

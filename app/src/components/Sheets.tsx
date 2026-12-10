@@ -3,34 +3,65 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Sheet, UIText, Hairline, IconButton } from './ui';
 import { Icon } from './Icon';
 import { useStore } from '../store';
-import { BOOKS, OT_COUNT } from '../data/books';
+import { BOOKS, GROUPS_DIVISION, GROUPS_TESTAMENT } from '../data/books';
 import { VERSIONS } from '../data/versions';
 import { READ_FONTS, FONT } from '../theme';
 
-/** Seletor de passagem: livros (AT/NT) e depois grade de capítulos. */
+/** Seletor de passagem: filtro por nome, livros agrupados (por testamento ou por divisão) e grade de capítulos. */
 export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visible: boolean; onClose: () => void; book: number; chapter: number; onPick: (b: number, c: number) => void }) {
-  const { theme } = useStore();
+  const { theme, state, dispatch } = useStore();
   const [picked, setPicked] = useState<number | null>(null);
-  useEffect(() => { if (visible) setPicked(null); }, [visible]);
-  const group = (title: string, from: number, to: number) => (
-    <View key={title}>
-      <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{title}</UIText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
-        {BOOKS.slice(from, to).map((b, i) => {
-          const idx = from + i;
-          return (
-            <Pressable key={idx} onPress={() => setPicked(idx)} style={{ width: '50%', paddingVertical: 11, paddingHorizontal: 8 }}>
-              <UIText size={16} weight={idx === book ? 'semi' : 'regular'} color={idx === book ? theme.accent : theme.ink}>{b.name}</UIText>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+  const [q, setQ] = useState('');
+  useEffect(() => { if (visible) { setPicked(null); setQ(''); } }, [visible]);
+  const mode = state.settings.bookGroups;
+  const groups = mode === 'divisao' ? GROUPS_DIVISION : GROUPS_TESTAMENT;
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const term = norm(q.trim());
+  const matches = term ? BOOKS.map((b, i) => ({ b, i })).filter(({ b }) => norm(b.name).includes(term) || norm(b.abbr).includes(term)) : [];
+
+  const bookRow = (idx: number, wide = false) => (
+    <Pressable key={idx} onPress={() => setPicked(idx)} style={{ width: wide ? '100%' : '50%', paddingVertical: 11, paddingHorizontal: 8 }}>
+      <UIText size={16} weight={idx === book ? 'semi' : 'regular'} color={idx === book ? theme.accent : theme.ink}>{BOOKS[idx].name}</UIText>
+    </Pressable>
   );
   return (
-    <Sheet visible={visible} onClose={onClose} maxHeight={0.82}>
+    <Sheet visible={visible} onClose={onClose} maxHeight={0.86}>
       {picked === null ? (
-        <ScrollView>{group('Antigo Testamento', 0, OT_COUNT)}{group('Novo Testamento', OT_COUNT, 66)}<View style={{ height: 8 }} /></ScrollView>
+        <>
+          <View style={{ paddingHorizontal: 20, paddingBottom: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+              <Icon name="search" size={18} color={theme.ink3} />
+              <TextInput value={q} onChangeText={setQ} placeholder="Filtrar livros (ex.: rom, salm)" placeholderTextColor={theme.ink3}
+                style={{ flex: 1, fontFamily: FONT.sans, fontSize: 15, color: theme.ink, height: 44 }} />
+              {q ? <Pressable onPress={() => setQ('')} hitSlop={10}><Icon name="close" size={18} color={theme.ink3} /></Pressable> : null}
+            </View>
+            {!term && (
+              <View style={{ flexDirection: 'row', gap: 18, paddingTop: 12 }}>
+                {([['divisao', 'Por divisão'], ['testamento', 'Por testamento']] as const).map(([id, label]) => (
+                  <Pressable key={id} onPress={() => dispatch({ type: 'settings', patch: { bookGroups: id } })} hitSlop={8}>
+                    <UIText size={13} weight={mode === id ? 'semi' : 'med'} color={mode === id ? theme.ink : theme.ink3}
+                      style={{ paddingBottom: 3, borderBottomWidth: 2, borderBottomColor: mode === id ? theme.accent : 'transparent' }}>{label}</UIText>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {term ? (
+              <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
+                {matches.length ? matches.map(({ i }) => bookRow(i, true)) : <UIText color={theme.ink3} style={{ padding: 12 }}>Nenhum livro encontrado.</UIText>}
+              </View>
+            ) : groups.map((g) => (
+              <View key={g.name}>
+                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{g.name}</UIText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
+                  {Array.from({ length: g.to - g.from }, (_, i) => bookRow(g.from + i))}
+                </View>
+              </View>
+            ))}
+            <View style={{ height: 8 }} />
+          </ScrollView>
+        </>
       ) : (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20 }}>

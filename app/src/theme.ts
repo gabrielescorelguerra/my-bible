@@ -1,4 +1,4 @@
-export type ThemeId = 'claro' | 'papel' | 'escuro' | 'tokyo';
+export type ThemeId = 'claro' | 'papel' | 'escuro' | 'preto' | 'tokyo' | 'nord' | 'floresta';
 
 export interface Theme {
   id: ThemeId;
@@ -14,9 +14,10 @@ export interface Theme {
   soft: string; // superfície discreta (comentários, seleção)
   hl: string[]; // cores de destaque: amarelo, verde, azul, lavanda
   scrim: string;
+  r: { sm: number; md: number; lg: number }; // raios de canto (forma escolhida)
 }
 
-export const THEMES: Record<ThemeId, Theme> = {
+export const THEMES: Record<ThemeId, Omit<Theme, 'r'>> = {
   claro: {
     id: 'claro', name: 'Claro', dark: false,
     bg: '#FAF8F5', surface: '#FFFFFF', ink: '#1E1C19', ink2: '#6B665E', ink3: '#9A948A', line: '#E7E2D9',
@@ -37,6 +38,38 @@ export const THEMES: Record<ThemeId, Theme> = {
     bg: '#1A1B26', surface: '#20222F', ink: '#C0CAF5', ink2: '#8F98C4', ink3: '#5F6690', line: '#2B2E43',
     accent: '#FF9E64', soft: '#24283B', hl: ['#4A4530', '#2C4638', '#2A3F63', '#42365F'], scrim: 'rgba(8,9,15,0.60)',
   },
+  preto: {
+    id: 'preto', name: 'Preto', dark: true,
+    bg: '#000000', surface: '#111111', ink: '#E6E3DC', ink2: '#9C978C', ink3: '#625F58', line: '#242321',
+    accent: '#E09A63', soft: '#161514', hl: ['#574915', '#2D4A2F', '#2A4560', '#43395F'], scrim: 'rgba(0,0,0,0.7)',
+  },
+  nord: {
+    id: 'nord', name: 'Nord', dark: true,
+    bg: '#2E3440', surface: '#3B4252', ink: '#E5E9F0', ink2: '#AEB7C8', ink3: '#7B869B', line: '#434C5E',
+    accent: '#88C0D0', soft: '#353C4A', hl: ['#6B6240', '#44614A', '#3F5F7D', '#5D4F7A'], scrim: 'rgba(20,24,32,0.6)',
+  },
+  floresta: {
+    id: 'floresta', name: 'Floresta', dark: false,
+    bg: '#F2F4EC', surface: '#FAFBF6', ink: '#1F2A22', ink2: '#5C6B60', ink3: '#8D9A8F', line: '#DDE3D5',
+    accent: '#3E7B52', soft: '#E6EBDD', hl: ['#F2E49A', '#BFE3C0', '#BCD8EA', '#D7CCEB'], scrim: 'rgba(31,42,34,0.3)',
+  },
+};
+
+export type CornersId = 'reto' | 'suave' | 'redondo';
+export const RADII: Record<CornersId, Theme['r']> = {
+  reto: { sm: 0, md: 2, lg: 4 },
+  suave: { sm: 4, md: 8, lg: 16 },
+  redondo: { sm: 8, md: 16, lg: 24 },
+};
+
+/** Cor de destaque: 'tema' usa a do tema; as outras têm variante para fundo claro e escuro. */
+export const ACCENTS: Record<string, { name: string; light: string; dark: string }> = {
+  terracota: { name: 'Terracota', light: '#B4532A', dark: '#E09A63' },
+  azul: { name: 'Azul', light: '#2F5FAE', dark: '#7AA2F7' },
+  verde: { name: 'Verde', light: '#3E7B52', dark: '#8BC9A0' },
+  roxo: { name: 'Roxo', light: '#7048B8', dark: '#B79CF0' },
+  vinho: { name: 'Vinho', light: '#9E2F4E', dark: '#E88AA4' },
+  dourado: { name: 'Dourado', light: '#9A7000', dark: '#E5C06A' },
 };
 
 export const FONT = {

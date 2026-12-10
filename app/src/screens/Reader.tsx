@@ -146,7 +146,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
   const linkStyle = { color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline' as const };
   const commentBlock = (v: number) => (
     <Pressable key={'c' + v} onPress={() => { setSel([v]); setSheet('comment'); }}
-      style={{ backgroundColor: theme.soft, borderRadius: 8, paddingVertical: 11, paddingHorizontal: 14, marginTop: -4, marginBottom: 20 }}>
+      style={{ backgroundColor: theme.soft, borderRadius: theme.r.md, paddingVertical: 11, paddingHorizontal: 14, marginTop: -4, marginBottom: 20 }}>
       <UIText size={12} weight="semi" style={{ marginBottom: 2 }}>Meu comentário · v. {v}</UIText>
       <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 21, color: theme.ink2 }}>
         {renderLinked(state.comments[keyOf(v)], (r) => onOpenRef(r), linkStyle)}
@@ -179,23 +179,23 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
               <Icon name="chevDown" size={14} color={theme.ink3} strokeWidth={2} />
             </Pressable>
             <View style={{ flex: 1 }} />
-            <IconButton label="Buscar" onPress={onSearch}><Icon name="search" color={theme.ink2} /></IconButton>
-            <IconButton label="Abas" onPress={onTabs}>
+            {settings.showSearch && <IconButton label="Buscar" onPress={onSearch}><Icon name="search" color={theme.ink2} /></IconButton>}
+            {settings.showTabs && <IconButton label="Abas" onPress={onTabs}>
               <Icon name="tabs" color={theme.ink2} />
               <UIText size={10} weight="semi" color={theme.accent} style={{ position: 'absolute', top: 6, right: 6 }}>{state.tabs.length}</UIText>
-            </IconButton>
-            <IconButton label="Conforto de leitura" onPress={() => setSheet('comfort')}>
+            </IconButton>}
+            {settings.showAa && <IconButton label="Conforto de leitura" onPress={() => setSheet('comfort')}>
               <Text style={{ fontFamily: rf.semi, fontSize: 19, color: theme.ink2, letterSpacing: -0.4 }}>A<Text style={{ fontSize: 14 }}>a</Text></Text>
-            </IconButton>
+            </IconButton>}
           </View>
         )}
       </View>
 
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 150 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
           <View key={i}>
-            <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18 }}>{p.map(verseNode)}</Text>
+            <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
             {p.filter((v) => state.comments[keyOf(v)]).map(commentBlock)}
           </View>
         ))}

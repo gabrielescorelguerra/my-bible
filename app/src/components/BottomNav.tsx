@@ -13,7 +13,8 @@ const ITEMS: { id: TabId; label: string; icon: IconName }[] = [
 ];
 
 export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: TabId) => void }) {
-  const { theme } = useStore();
+  const { theme, state } = useStore();
+  const labels = state.settings.navLabels;
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
@@ -23,7 +24,7 @@ export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: Tab
           <Pressable key={it.id} onPress={() => onChange(it.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
             style={{ flex: 1, height: 58, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <Icon name={it.icon} color={on ? theme.accent : theme.ink3} active={on} />
-            <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink3}>{it.label}</UIText>
+            {labels && <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink3}>{it.label}</UIText>}
           </Pressable>
         );
       })}

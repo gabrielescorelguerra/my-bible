@@ -1,14 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { THEMES, Theme, ThemeId, ReadFontId, LineHeightId } from './theme';
+import { THEMES, Theme, ACCENTS, RADII } from './theme';
+import { Appearance, DEFAULT_APPEARANCE, Preset, pickAppearance } from './presets';
 import { BOOKS } from './data/books';
 import { setHapticsEnabled } from './lib/haptics';
 
-export interface Settings {
-  theme: ThemeId;
-  fontSize: number; // px do texto bíblico
-  lineHeight: LineHeightId;
-  readFont: ReadFontId;
+export interface Settings extends Appearance {
   version: string;
   compare: string[]; // versões exibidas na comparação
   haptics: boolean;
@@ -23,6 +20,7 @@ export interface State {
   highlights: Record<string, number>; // chave "livro:cap:vers" -> índice da cor
   comments: Record<string, string>;
   notes: Note[];
+  presets: Preset[]; // presets do usuário
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -31,12 +29,13 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { theme: 'claro', fontSize: 19, lineHeight: 'normal', readFont: 'literata', version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},
     comments: {},
     notes: [],
+    presets: [],
   };
 };
 
@@ -51,7 +50,10 @@ type Action =
   | { type: 'highlight'; keys: string[]; color: number | null }
   | { type: 'comment'; key: string; text: string }
   | { type: 'noteSave'; note: Note }
-  | { type: 'noteDelete'; id: string };
+  | { type: 'noteDelete'; id: string }
+  | { type: 'applyAppearance'; appearance: Appearance }
+  | { type: 'savePreset'; id: string; name: string }
+  | { type: 'deletePreset'; id: string };
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
@@ -95,6 +97,14 @@ function reducer(s: State, a: Action): State {
       const exists = s.notes.some((n) => n.id === a.note.id);
       return { ...s, notes: exists ? s.notes.map((n) => (n.id === a.note.id ? a.note : n)) : [a.note, ...s.notes] };
     }
+    case 'applyAppearance':
+      return { ...s, settings: { ...s.settings, ...a.appearance } };
+    case 'savePreset': {
+      const p: Preset = { id: a.id, name: a.name.trim().slice(0, 28) || 'Meu preset', hint: 'Seu preset', appearance: pickAppearance(s.settings) };
+      return { ...s, presets: [...s.presets.filter((x) => x.id !== a.id), p].slice(-12) };
+    }
+    case 'deletePreset':
+      return { ...s, presets: s.presets.filter((x) => x.id !== a.id) };
     case 'noteDelete':
       return { ...s, notes: s.notes.filter((n) => n.id !== a.id) };
   }
@@ -133,7 +143,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const tab = state.tabs.find((t) => t.id === state.active) ?? state.tabs[0];
-    return { state, dispatch, theme: THEMES[state.settings.theme] ?? THEMES.claro, tab, newId: uid };
+    const base = THEMES[state.settings.theme] ?? THEMES.claro;
+    const ac = ACCENTS[state.settings.accent];
+    const theme: Theme = { ...base, accent: ac ? (base.dark ? ac.dark : ac.light) : base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
+    return { state, dispatch, theme, tab, newId: uid };
   }, [state]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

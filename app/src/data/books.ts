@@ -68,3 +68,20 @@ export const BOOKS: Book[] = [
   { name: "Apocalipse", abbr: "Ap", chapters: 22 },
 ];
 export const OT_COUNT = 39;
+
+export interface BookGroup { name: string; from: number; to: number } // [from, to) em BOOKS
+export const GROUPS_TESTAMENT: BookGroup[] = [
+  { name: 'Antigo Testamento', from: 0, to: 39 },
+  { name: 'Novo Testamento', from: 39, to: 66 },
+];
+export const GROUPS_DIVISION: BookGroup[] = [
+  { name: 'Pentateuco', from: 0, to: 5 },
+  { name: 'Livros históricos', from: 5, to: 17 },
+  { name: 'Poesia e sabedoria', from: 17, to: 22 },
+  { name: 'Profetas maiores', from: 22, to: 27 },
+  { name: 'Profetas menores', from: 27, to: 39 },
+  { name: 'Evangelhos e Atos', from: 39, to: 44 },
+  { name: 'Cartas de Paulo', from: 44, to: 57 },
+  { name: 'Cartas gerais', from: 57, to: 65 },
+  { name: 'Apocalipse', from: 65, to: 66 },
+];
