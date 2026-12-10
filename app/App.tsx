@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, PanResponder, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -98,6 +98,12 @@ function Shell() {
     push({ name: 'note', id });
   };
 
+  const edge = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderRelease: (_e, g) => { if (g.dx > 70 || g.vx > 0.6) { bump(); pop(); } },
+    }),
+  ).current;
   const active = layers.filter((l) => !l.closing);
   const topAnim = layers.length ? layers[layers.length - 1].anim : null;
   const baseStyle = topAnim
@@ -133,6 +139,7 @@ function Shell() {
             {l.route.name === 'tabs' && <TabsScreen onClose={pop} />}
             {l.route.name === 'search' && <Search onBack={pop} onPick={(r) => goRef(r)} />}
             {l.route.name === 'note' && <NoteEditor id={l.route.id} onBack={pop} onOpenRef={(r) => goRef(r, true)} onOpenPassage={(r) => goRef(r)} />}
+            {!l.closing && <View {...edge.panHandlers} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 }} />}
           </Animated.View>
         ))}
       </View>
