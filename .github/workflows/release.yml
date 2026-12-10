@@ -1,0 +1,76 @@
+name: Release APK
+
+# Publica uma release com o .apk anexado (é o que a sua loja de apps procura).
+# Uso: git tag v0.6.0 && git push origin v0.6.0   (ou rode manualmente em Actions, informando a tag)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release (ex.: v0.6.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Versão do app = tag da release
+        working-directory: app
+        run: |
+          VER="${TAG#v}"
+          node -e "
+            const fs=require('fs'); const j=JSON.parse(fs.readFileSync('app.json'));
+            j.expo.version='$VER'; j.expo.android.versionCode=${{ github.run_number }};
+            fs.writeFileSync('app.json', JSON.stringify(j,null,2));"
+
+      - run: npm ci
+        working-directory: app
+
+      - name: Gerar projeto Android
+        working-directory: app
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Chave de assinatura fixa (opcional, mas necessária para atualizar por cima)
+        working-directory: app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/debug.keystore
+            echo "Usando a chave fixa do repositório."
+          else
+            echo "::warning::Sem secret KEYSTORE_BASE64: o APK usa uma chave nova e não atualiza por cima de versões anteriores."
+          fi
+
+      - name: Compilar APK
+        working-directory: app/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/android/app/build/outputs/apk/release/app-release.apk "minha-biblia-${TAG}.apk"
+          gh release create "$TAG" "minha-biblia-${TAG}.apk" --title "Minha Bíblia ${TAG#v}" \
+            --notes "APK Android (arm64). Assinado com a chave do repositório." --target "${{ github.sha }}"
