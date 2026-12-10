@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { UIText, Hairline, Segmented, Sheet } from '../components/ui';
@@ -211,6 +211,11 @@ export function SettingsScreen() {
         </Row>
         <Hairline />
         <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
+
+        <Section title="Detecção de fala" />
+        <Row title="Ouvir e abrir versículos" hint={Platform.OS === 'android' ? 'Usa o microfone com o app aberto. Diga “João três dezesseis” e aparece um aviso para abrir em nova aba.' : 'Disponível apenas no app Android.'}>
+          {sw(s.listen && Platform.OS === 'android', (v) => set({ listen: v }))}
+        </Row>
 
         <Section title="Bíblia" />
         <Pressable onPress={() => setPickVersion(true)} style={{ paddingHorizontal: 20, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

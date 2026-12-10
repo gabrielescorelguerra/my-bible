@@ -11,6 +11,7 @@ import { TabsScreen } from './src/screens/Tabs';
 import { Search } from './src/screens/Search';
 import { NotesScreen } from './src/screens/Notes';
 import { NoteEditor } from './src/screens/NoteEditor';
+import { Listener } from './src/components/Listener';
 import { SettingsScreen } from './src/screens/Settings';
 import { Ref } from './src/data/bible';
 import { EASE_IN, EASE_OUT } from './src/lib/anim';
@@ -142,6 +143,7 @@ function Shell() {
             {!l.closing && <View {...edge.panHandlers} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 }} />}
           </Animated.View>
         ))}
+        <Listener onOpen={(r) => goRef(r, true)} />
       </View>
       <Animated.View style={{ height: navAnim, overflow: 'hidden' }}>
         <BottomNav value={tab} onChange={changeTab} />

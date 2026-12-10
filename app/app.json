@@ -2,13 +2,13 @@
   "expo": {
     "name": "Minha Bíblia",
     "slug": "minha-biblia",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "newArchEnabled": true,
     "android": {
       "package": "app.minhabiblia",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#FAF8F5",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -18,7 +18,8 @@
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      ["expo-speech-recognition", { "microphonePermission": "O app usa o microfone para reconhecer o livro e o versículo que você diz.", "speechRecognitionPermission": "O app usa o reconhecimento de fala para abrir o versículo falado." }]
     ],
     "web": {
       "bundler": "metro",

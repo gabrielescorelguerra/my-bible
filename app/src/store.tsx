@@ -9,6 +9,7 @@ export interface Settings extends Appearance {
   version: string;
   compare: string[]; // versões exibidas na comparação
   haptics: boolean;
+  listen: boolean; // detecção de fala (microfone)
 }
 export interface TabState { id: string; book: number; chapter: number; version: string }
 export interface Note { id: string; book: number; chapter: number; v1?: number; v2?: number; text: string; created: number; updated: number }
@@ -29,7 +30,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},
