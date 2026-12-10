@@ -79,11 +79,17 @@ export const FONT = {
   sansBold: 'Inter_700Bold',
 };
 
-export type ReadFontId = 'literata' | 'source' | 'newsreader';
-export const READ_FONTS: Record<ReadFontId, { name: string; regular: string; semi: string; italic: string }> = {
-  literata: { name: 'Literata', regular: 'Literata_400Regular', semi: 'Literata_600SemiBold', italic: 'Literata_400Regular_Italic' },
-  source: { name: 'Source Serif 4', regular: 'SourceSerif4_400Regular', semi: 'SourceSerif4_600SemiBold', italic: 'SourceSerif4_400Regular' },
-  newsreader: { name: 'Newsreader', regular: 'Newsreader_400Regular', semi: 'Newsreader_600SemiBold', italic: 'Newsreader_400Regular' },
+export type ReadFontId = 'literata' | 'source' | 'newsreader' | 'lora' | 'merriweather' | 'garamond' | 'crimson' | 'atkinson';
+type RF = { name: string; kind: string; regular: string; semi: string; italic: string };
+export const READ_FONTS: Record<ReadFontId, RF> = {
+  literata: { name: 'Literata', kind: 'Serifada, confortável', regular: 'Literata_400Regular', semi: 'Literata_600SemiBold', italic: 'Literata_400Regular_Italic' },
+  source: { name: 'Source Serif', kind: 'Serifada, nítida', regular: 'SourceSerif4_400Regular', semi: 'SourceSerif4_600SemiBold', italic: 'SourceSerif4_400Regular' },
+  newsreader: { name: 'Newsreader', kind: 'Serifada, de jornal', regular: 'Newsreader_400Regular', semi: 'Newsreader_600SemiBold', italic: 'Newsreader_400Regular' },
+  lora: { name: 'Lora', kind: 'Serifada, calorosa', regular: 'Lora_400Regular', semi: 'Lora_600SemiBold', italic: 'Lora_400Regular' },
+  merriweather: { name: 'Merriweather', kind: 'Serifada, grande e aberta', regular: 'Merriweather_400Regular', semi: 'Merriweather_600SemiBold', italic: 'Merriweather_400Regular' },
+  garamond: { name: 'EB Garamond', kind: 'Clássica, estilo impresso', regular: 'EBGaramond_400Regular', semi: 'EBGaramond_600SemiBold', italic: 'EBGaramond_400Regular' },
+  crimson: { name: 'Crimson Pro', kind: 'Serifada, elegante', regular: 'CrimsonPro_400Regular', semi: 'CrimsonPro_600SemiBold', italic: 'CrimsonPro_400Regular' },
+  atkinson: { name: 'Atkinson', kind: 'Sem serifa, alta legibilidade', regular: 'AtkinsonHyperlegible_400Regular', semi: 'AtkinsonHyperlegible_700Bold', italic: 'AtkinsonHyperlegible_400Regular' },
 };
 
 export const LINE_HEIGHTS = { justo: 1.5, normal: 1.68, amplo: 1.9 } as const;

@@ -85,3 +85,17 @@ export const GROUPS_DIVISION: BookGroup[] = [
   { name: 'Cartas gerais', from: 57, to: 65 },
   { name: 'Apocalipse', from: 65, to: 66 },
 ];
+
+/** Cor de cada divisão (claro, escuro) — usada nos seletores quando "Cores nas divisões" está ligado. */
+export const DIVISION_COLORS: [string, string][] = [
+  ['#B4532A', '#E08A5E'], // Pentateuco
+  ['#8A6D1F', '#D4B04C'], // Históricos
+  ['#6B5BA8', '#A99BE0'], // Poesia
+  ['#2F6F8F', '#6BB4D6'], // Profetas maiores
+  ['#2E7D5B', '#6CC59B'], // Profetas menores
+  ['#C0392B', '#F0877B'], // Evangelhos e Atos
+  ['#3A5FB0', '#7F9FE6'], // Cartas de Paulo
+  ['#7A4E8C', '#C08FD6'], // Cartas gerais
+  ['#A33A5C', '#E58AA8'], // Apocalipse
+];
+export const divisionOf = (book: number) => GROUPS_DIVISION.findIndex((g) => book >= g.from && book < g.to);

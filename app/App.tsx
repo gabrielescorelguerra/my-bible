@@ -165,6 +165,16 @@ export default function App() {
     SourceSerif4_600SemiBold: require('./assets/fonts/SourceSerif4_600SemiBold.ttf'),
     Newsreader_400Regular: require('./assets/fonts/Newsreader_400Regular.ttf'),
     Newsreader_600SemiBold: require('./assets/fonts/Newsreader_600SemiBold.ttf'),
+    Lora_400Regular: require('./assets/fonts/Lora_400Regular.ttf'),
+    Lora_600SemiBold: require('./assets/fonts/Lora_600SemiBold.ttf'),
+    Merriweather_400Regular: require('./assets/fonts/Merriweather_400Regular.ttf'),
+    Merriweather_600SemiBold: require('./assets/fonts/Merriweather_600SemiBold.ttf'),
+    EBGaramond_400Regular: require('./assets/fonts/EBGaramond_400Regular.ttf'),
+    EBGaramond_600SemiBold: require('./assets/fonts/EBGaramond_600SemiBold.ttf'),
+    CrimsonPro_400Regular: require('./assets/fonts/CrimsonPro_400Regular.ttf'),
+    CrimsonPro_600SemiBold: require('./assets/fonts/CrimsonPro_600SemiBold.ttf'),
+    AtkinsonHyperlegible_400Regular: require('./assets/fonts/AtkinsonHyperlegible_400Regular.ttf'),
+    AtkinsonHyperlegible_700Bold: require('./assets/fonts/AtkinsonHyperlegible_700Bold.ttf'),
   });
   return (
     <SafeAreaProvider>

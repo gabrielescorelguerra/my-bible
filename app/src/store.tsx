@@ -146,7 +146,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const tab = state.tabs.find((t) => t.id === state.active) ?? state.tabs[0];
     const base = THEMES[state.settings.theme] ?? THEMES.claro;
     const ac = ACCENTS[state.settings.accent];
-    const theme: Theme = { ...base, accent: ac ? (base.dark ? ac.dark : ac.light) : base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
+    const theme: Theme = { ...base, accent: /^#[0-9a-f]{6}$/i.test(state.settings.accent) ? state.settings.accent : ac ? (base.dark ? ac.dark : ac.light) : base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
     return { state, dispatch, theme, tab, newId: uid };
   }, [state]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

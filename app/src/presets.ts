@@ -15,15 +15,16 @@ export interface Appearance {
   showSearch: boolean;
   showTabs: boolean;
   showAa: boolean;
+  groupColors: boolean; // cores nas divisões dos livros
   bookGroups: 'testamento' | 'divisao'; // como os livros são agrupados no seletor
 }
 
 export const APPEARANCE_KEYS: (keyof Appearance)[] = [
-  'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups',
+  'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors',
 ];
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'claro', accent: 'tema', corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
+  theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
   margins: 'normal', align: 'esquerda', verseNums: 'sobrescrito', navLabels: true, showSearch: true, showTabs: true, showAa: true, bookGroups: 'divisao',
 };
 

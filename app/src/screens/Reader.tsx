@@ -38,6 +38,8 @@ function paragraphs(verses: string[]): number[][] {
   return out;
 }
 
+const HL_NAMES = ['Amarelo', 'Verde', 'Azul', 'Lilás'];
+
 export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, children }: Props) {
   const { state, dispatch, theme, tab } = useStore();
   const insets = useSafeAreaInsets();
@@ -216,17 +218,31 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
       {bar.mounted && (
         <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
           {colorsOpen && (
-            <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingHorizontal: 20, height: 54, borderBottomWidth: 1, borderBottomColor: theme.line }}>
-              {theme.hl.map((c, i) => (
-                <Pressable key={i} hitSlop={6} accessibilityLabel={`Destacar cor ${i + 1}`}
-                  onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
-                  style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: hlCurrent === i ? 2 : 0, borderColor: theme.accent }} />
-              ))}
-              <Pressable hitSlop={6} accessibilityLabel="Remover destaque"
-                onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
-                style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: theme.ink3, alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 20, height: 1.5, backgroundColor: theme.ink3, transform: [{ rotate: '-45deg' }] }} />
-              </Pressable>
+            <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar {sel.length > 1 ? `${sel.length} versículos` : 'versículo'}</UIText>
+                {sel.some((v) => state.highlights[keyOf(v)] !== undefined) && (
+                  <Pressable hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
+                    style={{ minHeight: 32, justifyContent: 'center' }}>
+                    <UIText size={13} weight="semi" color={theme.accent}>Remover grifo</UIText>
+                  </Pressable>
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {theme.hl.map((c, i) => {
+                  const cur = hlCurrent === i;
+                  return (
+                    <Pressable key={i} accessibilityLabel={`Grifar de ${HL_NAMES[i]}`}
+                      onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
+                      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
+                      <View style={{ width: '100%', height: 46, borderRadius: theme.r.sm, backgroundColor: c, borderWidth: cur ? 2 : 1, borderColor: cur ? theme.accent : theme.line, alignItems: 'center', justifyContent: 'center' }}>
+                        {cur ? <Icon name="check" size={20} color={theme.ink} /> : <Text style={{ fontFamily: rf.regular, fontSize: 17, color: theme.ink }}>Aa</Text>}
+                      </View>
+                      <UIText size={11.5} weight={cur ? 'semi' : 'med'} color={cur ? theme.ink : theme.ink2}>{HL_NAMES[i]}</UIText>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           )}
           <View style={{ flexDirection: 'row', height: 58 }}>

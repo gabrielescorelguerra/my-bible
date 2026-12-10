@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useStore } from '../store';
 import { UIText, Segmented, Hairline } from './ui';
 import { THEMES, ThemeId, READ_FONTS, ReadFontId, LineHeightId } from '../theme';
@@ -46,7 +46,7 @@ export function Comfort({ showFont = true }: { showFont?: boolean }) {
         <Hairline />
         <View style={row}>
           <UIText color={theme.ink2} size={14}>Fonte</UIText>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1, marginLeft: 16 }} contentContainerStyle={{ gap: 16, alignItems: 'center' }}>
             {(Object.keys(READ_FONTS) as ReadFontId[]).map((id) => (
               <Pressable key={id} onPress={() => set({ readFont: id })} hitSlop={8}>
                 <UIText size={15} style={{ fontFamily: READ_FONTS[id].regular, color: s.readFont === id ? theme.accent : theme.ink3, paddingBottom: 2 }}>
@@ -54,7 +54,7 @@ export function Comfort({ showFont = true }: { showFont?: boolean }) {
                 </UIText>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         </View>
       </>)}
     </View>

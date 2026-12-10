@@ -3,7 +3,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Sheet, UIText, Hairline, IconButton } from './ui';
 import { Icon } from './Icon';
 import { useStore } from '../store';
-import { BOOKS, GROUPS_DIVISION, GROUPS_TESTAMENT } from '../data/books';
+import { BOOKS, DIVISION_COLORS, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
 import { VERSIONS } from '../data/versions';
 import { READ_FONTS, FONT } from '../theme';
 
@@ -19,8 +19,11 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
   const term = norm(q.trim());
   const matches = term ? BOOKS.map((b, i) => ({ b, i })).filter(({ b }) => norm(b.name).includes(term) || norm(b.abbr).includes(term)) : [];
 
+  const colorsOn = state.settings.groupColors;
+  const divColor = (b: number) => { const c = DIVISION_COLORS[divisionOf(b)]; return theme.dark ? c[1] : c[0]; };
   const bookRow = (idx: number, wide = false) => (
-    <Pressable key={idx} onPress={() => setPicked(idx)} style={{ width: wide ? '100%' : '50%', paddingVertical: 11, paddingHorizontal: 8 }}>
+    <Pressable key={idx} onPress={() => setPicked(idx)} style={{ width: wide ? '100%' : '50%', paddingVertical: 11, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {colorsOn && <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: divColor(idx) }} />}
       <UIText size={16} weight={idx === book ? 'semi' : 'regular'} color={idx === book ? theme.accent : theme.ink}>{BOOKS[idx].name}</UIText>
     </Pressable>
   );
@@ -53,7 +56,7 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
               </View>
             ) : groups.map((g) => (
               <View key={g.name}>
-                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{g.name}</UIText>
+                <UIText size={12} weight="semi" color={colorsOn && mode === 'divisao' ? divColor(g.from) : theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{g.name}</UIText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
                   {Array.from({ length: g.to - g.from }, (_, i) => bookRow(g.from + i))}
                 </View>

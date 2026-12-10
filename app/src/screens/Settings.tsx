@@ -10,6 +10,9 @@ import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadF
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
 
+const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const PALETTE = ['#B4532A', '#D2691E', '#C9A227', '#8A9A2B', '#2E7D5B', '#1F8A8A', '#2F6F8F', '#3A5FB0', '#5B4FC4', '#7A4E8C', '#A33A5C', '#C0392B', '#E36A4F', '#E8A33D', '#6CC59B', '#4FB3D9', '#7F9FE6', '#A99BE0', '#E58AA8', '#6B6B6B'];
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
 
 /** Linha de configuração: título e apoio à esquerda, controle à direita. */
@@ -58,6 +61,8 @@ export function SettingsScreen() {
   const s = state.settings;
   const [pickVersion, setPickVersion] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const [hex, setHex] = useState('#B4532A');
   const [name, setName] = useState('');
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
 
@@ -145,6 +150,10 @@ export function SettingsScreen() {
               style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: s.accent === 'tema' ? 2 : 1, borderColor: s.accent === 'tema' ? theme.accent : theme.line, justifyContent: 'center' }}>
               <UIText size={12.5} weight="med" color={theme.ink2}>Do tema</UIText>
             </Pressable>
+            <Pressable onPress={() => { setHex(isHex(s.accent) ? s.accent : theme.accent); setCustom(true); }} accessibilityLabel="Cor personalizada" hitSlop={4}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: isHex(s.accent) ? s.accent : undefined, borderWidth: isHex(s.accent) ? 3 : 1.5, borderColor: isHex(s.accent) ? theme.bg : theme.ink3, borderStyle: isHex(s.accent) ? 'solid' : 'dashed', alignItems: 'center', justifyContent: 'center' }}>
+              {isHex(s.accent) ? <Icon name="check" size={16} color={lum(s.accent) > 0.5 ? '#000' : '#fff'} strokeWidth={2.4} /> : <UIText size={18} color={theme.ink3}>+</UIText>}
+            </Pressable>
             {Object.entries(ACCENTS).map(([id, a]) => {
               const col = theme.dark ? a.dark : a.light;
               const on = s.accent === id;
@@ -171,13 +180,20 @@ export function SettingsScreen() {
           </View>
         </Row>
         <Hairline />
-        <Row title="Fonte" stack>
-          <View style={{ flexDirection: 'row', gap: 22 }}>
-            {(Object.keys(READ_FONTS) as ReadFontId[]).map((id) => (
-              <Pressable key={id} onPress={() => set({ readFont: id })} hitSlop={8}>
-                <Text style={{ fontFamily: READ_FONTS[id].regular, fontSize: 17, color: s.readFont === id ? theme.accent : theme.ink3, paddingBottom: 2, borderBottomWidth: 2, borderBottomColor: s.readFont === id ? theme.accent : 'transparent' }}>{READ_FONTS[id].name.split(' ')[0]}</Text>
-              </Pressable>
-            ))}
+        <Row title="Fonte" hint="Toque para trocar; o texto da prévia muda na hora" stack>
+          <View style={{ gap: 2 }}>
+            {(Object.keys(READ_FONTS) as ReadFontId[]).map((id) => {
+              const on = s.readFont === id;
+              return (
+                <Pressable key={id} onPress={() => set({ readFont: id })} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: theme.r.sm, paddingHorizontal: 4 }} accessibilityLabel={`Fonte ${READ_FONTS[id].name}`}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: READ_FONTS[id].regular, fontSize: 19, color: on ? theme.accent : theme.ink }}>{READ_FONTS[id].name}</Text>
+                    <UIText size={11.5} color={theme.ink3}>{READ_FONTS[id].kind}</UIText>
+                  </View>
+                  {on && <Icon name="check" size={18} color={theme.accent} />}
+                </Pressable>
+              );
+            })}
           </View>
         </Row>
         <Hairline />
@@ -210,6 +226,8 @@ export function SettingsScreen() {
           <Segmented value={s.bookGroups} onChange={(v) => set({ bookGroups: v })} options={[{ id: 'divisao', label: 'Divisão' }, { id: 'testamento', label: 'Testamento' }]} />
         </Row>
         <Hairline />
+        <Row title="Cores nas divisões" hint="Cada divisão dos livros (Pentateuco, Profetas…) ganha uma cor no seletor">{sw(s.groupColors, (v) => set({ groupColors: v }))}</Row>
+        <Hairline />
         <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
 
         <Section title="Detecção de fala" />
@@ -230,6 +248,29 @@ export function SettingsScreen() {
       </ScrollView>
 
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />
+      <Sheet visible={custom} onClose={() => setCustom(false)} maxHeight={0.7}>
+        <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Cor personalizada</UIText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {PALETTE.map((c) => (
+              <Pressable key={c} onPress={() => setHex(c)} accessibilityLabel={`Cor ${c}`} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: hex.toLowerCase() === c.toLowerCase() ? 3 : 0, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+                {hex.toLowerCase() === c.toLowerCase() && <Icon name="check" size={18} color={lum(c) > 0.5 ? '#000' : '#fff'} strokeWidth={2.4} />}
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: isHex(hex) ? hex : theme.line }} />
+            <TextInput value={hex} onChangeText={(t) => setHex(t.startsWith('#') ? t : '#' + t)} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="#RRGGBB" placeholderTextColor={theme.ink3}
+              style={{ flex: 1, fontFamily: FONT.sans, fontSize: 17, color: theme.ink, height: 48, borderBottomWidth: 1, borderBottomColor: theme.line }} />
+            <Text style={{ fontFamily: FONT.sansSemi, fontSize: 15, color: isHex(hex) ? hex : theme.ink3, textDecorationLine: 'underline' }}>Rm 5:8</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <Pressable disabled={!isHex(hex)} onPress={() => { set({ accent: hex.toUpperCase() }); setCustom(false); }} style={{ minHeight: 44, justifyContent: 'center', opacity: isHex(hex) ? 1 : 0.4 }}>
+              <UIText color={theme.accent} weight="semi" size={15}>Aplicar</UIText>
+            </Pressable>
+          </View>
+        </View>
+      </Sheet>
       <Sheet visible={naming} onClose={() => setNaming(false)} maxHeight={0.5}>
         <View style={{ paddingHorizontal: 20 }}>
           <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Salvar preset</UIText>
