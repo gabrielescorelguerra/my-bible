@@ -7,6 +7,7 @@ import { PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans
 import { StoreProvider, useStore } from './src/store';
 import { BottomNav, TabId } from './src/components/BottomNav';
 import { Reader } from './src/screens/Reader';
+import { LayoutScreen } from './src/screens/Layout';
 import { Compare } from './src/screens/Compare';
 import { TabsScreen } from './src/screens/Tabs';
 import { Search } from './src/screens/Search';
@@ -17,6 +18,8 @@ import { UndoToast } from './src/components/UndoToast';
 import { Listener } from './src/components/Listener';
 import { SettingsScreen } from './src/screens/Settings';
 import { Ref } from './src/data/bible';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { requestFocus } from './src/lib/focus';
 import { EASE_IN, EASE_OUT, dur, enter, shift } from './src/lib/anim';
 import { bump, tap } from './src/lib/haptics';
 
@@ -24,7 +27,8 @@ type Route =
   | { name: 'compare'; book: number; chapter: number; verse: number }
   | { name: 'tabs' }
   | { name: 'search' }
-  | { name: 'note'; id: string };
+  | { name: 'note'; id: string }
+  | { name: 'layout' };
 
 interface Layer { key: string; route: Route; anim: Animated.Value; closing: boolean }
 const TAB_IDS: TabId[] = ['ler', 'notas', 'ajustes'];
@@ -38,6 +42,7 @@ function Shell() {
   const layersRef = useRef<Layer[]>([]);
   layersRef.current = layers;
   const [selecting, setSelecting] = useState(false);
+  useEffect(() => { if (state.settings.keepAwake) activateKeepAwakeAsync('leitura').catch(() => {}); else deactivateKeepAwake('leitura').catch(() => {}); return () => { deactivateKeepAwake('leitura').catch(() => {}); }; }, [state.settings.keepAwake]);
 
   const tabAnim = useRef<Record<TabId, Animated.Value>>({ ler: new Animated.Value(1), notas: new Animated.Value(0), ajustes: new Animated.Value(0) }).current;
   const navH = 58 + insets.bottom + 1;
@@ -89,6 +94,7 @@ function Shell() {
     if (newTab) dispatch({ type: 'newTab', book: r.book, chapter: r.chapter });
     else dispatch({ type: 'goto', book: r.book, chapter: r.chapter });
     bump();
+    if (r.verse) setTimeout(() => requestFocus(r), 30);
     layersRef.current.forEach((l) => l.anim.stopAnimation());
     setLayers([]);
     if (tab !== 'ler') changeTab('ler');
@@ -122,10 +128,10 @@ function Shell() {
         style={[StyleSheet.absoluteFill, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
         {id === 'ler' && (
           <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
-            onOpenRef={(r) => goRef(r, true)} setNavHidden={setSelecting} />
+            onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} setNavHidden={setSelecting} />
         )}
         {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} onGo={(r) => goRef(r)} />}
-        {id === 'ajustes' && <SettingsScreen />}
+        {id === 'ajustes' && <SettingsScreen onLayout={() => push({ name: 'layout' })} />}
       </Animated.View>
     );
   };
@@ -141,12 +147,13 @@ function Shell() {
           <Animated.View key={l.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: l.anim, transform: [{ translateX: l.anim.interpolate({ inputRange: [0, 1], outputRange: [shift(44), 0] }) }] }]}>
             {l.route.name === 'compare' && <Compare book={l.route.book} chapter={l.route.chapter} verse={l.route.verse} onBack={pop} />}
             {l.route.name === 'tabs' && <TabsScreen onClose={pop} />}
+            {l.route.name === 'layout' && <LayoutScreen onBack={pop} />}
             {l.route.name === 'search' && <Search onBack={pop} onPick={(r) => goRef(r)} />}
             {l.route.name === 'note' && <NoteEditor id={l.route.id} onBack={pop} onOpenRef={(r) => goRef(r, true)} onOpenPassage={(r) => goRef(r)} />}
             {!l.closing && <View {...edge.panHandlers} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 }} />}
           </Animated.View>
         ))}
-        <Listener onOpen={(r) => goRef(r, true)} />
+        <Listener onOpen={(r, nt) => goRef(r, nt)} />
         <UndoToast />
       </View>
       <Animated.View style={{ height: navAnim, overflow: 'hidden' }}>

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { Icon, IconName } from './Icon';
 import { UIText } from './ui';
+import { NAV_PIECES, fixOrder } from '../lib/layout';
 
 export type TabId = 'ler' | 'notas' | 'ajustes';
 const ITEMS: { id: TabId; label: string; icon: IconName }[] = [
@@ -14,13 +15,14 @@ const ITEMS: { id: TabId; label: string; icon: IconName }[] = [
 ];
 
 export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: TabId) => void }) {
-  const { theme, state, style } = useStore();
+  const { theme, state } = useStore();
   const labels = state.settings.navLabels;
-  const onlyActive = style.navLabels === 'ativa';
+  const onlyActive = state.settings.navMode === 'ativo';
+  const order = fixOrder(state.settings.layout?.nav, NAV_PIECES);
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
-      {ITEMS.map((it) => {
+      {order.map((id) => ITEMS.find((x) => x.id === id)!).map((it) => {
         const on = it.id === value;
         return (
           <Pressable key={it.id} onPress={() => onChange(it.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}

@@ -11,10 +11,12 @@ import { loadChapter, refLabel, verseKey, Ref } from '../data/bible';
 import { BOOKS } from '../data/books';
 import { versionById } from '../data/versions';
 import { ReadWave, publishProgress } from '../geg/ui';
+import { onFocus, requestNotesMode, takeFocus } from '../lib/focus';
+import { TOP_PIECES, ACTION_PIECES, fixOrder } from '../lib/layout';
 import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
-import { EASE_IN, EASE_OUT, dur, usePresence } from '../lib/anim';
+import { EASE_IN, EASE_OUT, dur, shift, usePresence } from '../lib/anim';
 import { bump, tap } from '../lib/haptics';
 
 interface Props {
@@ -22,6 +24,7 @@ interface Props {
   onTabs: () => void;
   onSearch: () => void;
   onOpenRef: (r: Ref) => void;
+  onSaved: () => void;
   setNavHidden: (h: boolean) => void;
   /** Aviso flutuante (usado pela detecção de fala): referência a abrir em nova aba. */
   children?: React.ReactNode;
@@ -39,13 +42,14 @@ function paragraphs(verses: string[]): number[][] {
   return out;
 }
 
-export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, children }: Props) {
+export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNavHidden, children }: Props) {
   const { state, dispatch, theme, tab } = useStore();
   const insets = useSafeAreaInsets();
   const { settings } = state;
+  const L = settings.layout;
   const rf = READ_FONTS[settings.readFont];
   const verses = useMemo(() => loadChapter(tab.version, tab.book, tab.chapter), [tab.version, tab.book, tab.chapter]);
-  const paras = useMemo(() => paragraphs(verses), [verses]);
+  const paras = useMemo(() => (settings.verseLayout === 'linhas' ? verses.map((_, i) => [i + 1]) : paragraphs(verses)), [verses, settings.verseLayout]);
   const scroll = useRef<ScrollViewInstance>(null);
 
   const slide = useRef(new Animated.Value(0)).current; // deslocamento horizontal do texto
@@ -55,11 +59,41 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
 
   const [sel, setSel] = useState<number[]>([]);
   const [colorsOpen, setColorsOpen] = useState(false);
+  const [flash, setFlash] = useState<number | null>(null);
+  const paraY = useRef<Record<number, number>>({});
+  const paraH = useRef<Record<number, number>>({});
+  const focusFn = useRef<() => void>(() => {});
+  const paraLines = useRef<Record<number, { text: string; y: number; height: number }[]>>({});
+  const viewH = useRef(600);
   const [sheet, setSheet] = useState<null | 'passage' | 'version' | 'comfort' | 'comment'>(null);
 
+
+  /** Posição (y) de um versículo no conteúdo, estimada pelas linhas medidas do parágrafo. */
+  const yOfVerse = (v: number): number | null => {
+    const pi = paras.findIndex((p) => p.includes(v));
+    const lines = paraLines.current[pi], y0 = paraY.current[pi];
+    if (pi < 0 || y0 === undefined) return null;
+    let start = 0, total = 0;
+    for (const x of paras[pi]) { if (x === v) start = total; total += numLen(x) + verses[x - 1].length + 2; }
+    if (!lines?.length) { const h = paraH.current[pi]; return h ? y0 + (start / total) * h : null; } // sem medida de linhas (web): estima pelo tamanho do texto
+    let acc = 0;
+    for (const ln of lines) { acc += ln.text.replace(/\u0323/g, '').length; if (acc > start) return y0 + ln.y; }
+    return y0 + lines[lines.length - 1].y;
+  };
+  const numLen = (x: number) => (settings.verseNums === 'ocultos' ? 0 : String(x).length);
+  const runFocus = (verse: number, tries = 0) => {
+    const y = yOfVerse(verse);
+    if (y === null) { if (tries < 12) setTimeout(() => runFocus(verse, tries + 1), 120); return; }
+    scroll.current?.scrollTo({ y: Math.max(0, y - viewH.current / 2 + 30), animated: true });
+    setFlash(verse);
+    setTimeout(() => setFlash((f) => (f === verse ? null : f)), 3200);
+  };
+  focusFn.current = tryFocus;
+  function tryFocus() { const r = takeFocus(tab.book, tab.chapter); if (r?.verse) runFocus(r.verse); }
   useEffect(() => {
     setSel([]); setColorsOpen(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
+    publishProgress(0); setFlash(null);
     // entrada do novo capítulo: vem do lado do gesto (ou só fade, se veio de um seletor)
     slide.setValue(enterFrom.current * 36);
     fade.setValue(0);
@@ -68,7 +102,10 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
       Animated.timing(fade, { toValue: 1, duration: dur(200), easing: EASE_OUT, useNativeDriver: true }),
     ]).start();
     enterFrom.current = 0;
+    const t = setTimeout(tryFocus, 120);
+    return () => clearTimeout(t);
   }, [tab.id, tab.book, tab.chapter]);
+  useEffect(() => onFocus(() => setTimeout(() => focusFn.current(), 80)), []);
   useEffect(() => { setNavHidden(sel.length > 0); return () => setNavHidden(false); }, [sel.length]);
 
   useBack(sel.length ? () => { setSel([]); setColorsOpen(false); return true; } : null);
@@ -129,17 +166,25 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
   const prevLabel = tab.chapter > 1 ? `${BOOKS[tab.book].name} ${tab.chapter - 1}` : `${BOOKS[(tab.book + 65) % 66].name} ${BOOKS[(tab.book + 65) % 66].chapters}`;
   const nextLabel = tab.chapter < BOOKS[tab.book].chapters ? `${BOOKS[tab.book].name} ${tab.chapter + 1}` : `${BOOKS[(tab.book + 1) % 66].name} 1`;
 
+  const weightFont = settings.weight === 'forte' ? rf.semi : rf.regular;
+  const dot = (t: string) => t.replace(/[A-Za-zÀ-ÿ0-9]/g, (c) => c + '\u0323');
   const verseNode = (v: number) => {
     const hlIdx = state.highlights[keyOf(v)];
-    const selected = sel.includes(v);
+    const selected = sel.includes(v) || flash === v;
+    const saved = state.saved[keyOf(v)] !== undefined;
+    const mark = settings.verseMark;
+    const body = selected && mark === 'pontilhado' ? dot(verses[v - 1]) : verses[v - 1];
+    const numColor = saved ? theme.accent : theme.ink3;
     return (
       <Text key={v} onPress={() => toggle(v)} suppressHighlighting
         style={{
-          backgroundColor: hlIdx !== undefined ? hlBg(state.hlPalette[hlIdx]?.color, theme) : selected ? theme.soft : undefined,
-          textDecorationLine: selected ? 'underline' : 'none',
+          backgroundColor: hlIdx !== undefined ? hlBg(state.hlPalette[hlIdx]?.color, theme) : selected && (mark === 'fundo' || flash === v) ? theme.soft : undefined,
+          textDecorationLine: selected && mark === 'sublinhado' ? 'underline' : 'none',
         }}>
-        <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: theme.ink3 }}>{sup(v)}</Text>
-        {' '}{verses[v - 1]}{' '}
+        {settings.verseNums === 'ocultos' ? null : settings.verseNums === 'alinhado'
+          ? <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.62), color: numColor }}>{v}{'  '}</Text>
+          : <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: numColor }}>{sup(v)}{' '}</Text>}
+        {body}{' '}
       </Text>
     );
   };
@@ -159,7 +204,45 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
   const selecting = sel.length > 0;
   selectingRef.current = selecting;
   const bar = usePresence(selecting, 220, 150);
+  const actionOrder = fixOrder(L?.actions, ACTION_PIECES);
   const hlCurrent = sel.length && sel.every((v) => state.highlights[keyOf(v)] === state.highlights[keyOf(first)]) ? state.highlights[keyOf(first)] : undefined;
+
+  const topOrder = fixOrder(L?.top, TOP_PIECES);
+  const topOff = (id: string) => !!L?.off.includes(id) || (id === 'search' && !settings.showSearch) || (id === 'tabs' && !settings.showTabs) || (id === 'aa' && !settings.showAa);
+  const renderTop = (id: string) => {
+    switch (id) {
+      case 'spacer': return <View key={id} style={{ flex: 1 }} />;
+      case 'passage': return (
+        <Pressable key={id} onPress={() => setSheet('passage')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 10 }} accessibilityLabel="Escolher livro e capítulo">
+          <UIText size={17} weight="semi">{BOOKS[tab.book].name} {tab.chapter}</UIText>
+          <Icon name="chevDown" size={16} color={theme.ink3} strokeWidth={2} />
+        </Pressable>);
+      case 'version': return (
+        <Pressable key={id} onPress={() => setSheet('version')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6 }} accessibilityLabel="Escolher versão">
+          <UIText size={14} weight="med" color={theme.ink2}>{versionById(tab.version).code}</UIText>
+          <Icon name="chevDown" size={14} color={theme.ink3} strokeWidth={2} />
+        </Pressable>);
+      case 'search': return <IconButton key={id} label="Buscar" onPress={onSearch}><Icon name="search" color={theme.ink2} /></IconButton>;
+      case 'tabs': return (
+        <IconButton key={id} label="Abas" onPress={onTabs}>
+          <Icon name="tabs" color={theme.ink2} />
+          <UIText size={10} weight="semi" color={theme.accent} style={{ position: 'absolute', top: 6, right: 6 }}>{state.tabs.length}</UIText>
+        </IconButton>);
+      case 'aa': return (
+        <IconButton key={id} label="Conforto de leitura" onPress={() => setSheet('comfort')}>
+          <Text style={{ fontFamily: rf.semi, fontSize: 19, color: theme.ink2, letterSpacing: -0.4 }}>A<Text style={{ fontSize: 14 }}>a</Text></Text>
+        </IconButton>);
+      case 'listen': return (
+        <IconButton key={id} label={settings.listen ? 'Parar de ouvir' : 'Ouvir versículos'} onPress={() => dispatch({ type: 'settings', patch: { listen: !settings.listen } })}>
+          <Icon name="mic" color={settings.listen ? theme.accent : theme.ink2} active={settings.listen} />
+        </IconButton>);
+      case 'saved': return (
+        <IconButton key={id} label="Versículos salvos" onPress={() => { requestNotesMode('salvos'); onSaved(); }}>
+          <Icon name="bookmark" color={theme.ink2} />
+        </IconButton>);
+      default: return null;
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -171,34 +254,18 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
             <UIText size={13} color={theme.ink2} style={{ marginLeft: 8 }}>{selRef}</UIText>
           </View>
         ) : (
-          <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8 }}>
-            <Pressable onPress={() => setSheet('passage')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityLabel="Escolher livro e capítulo">
-              <UIText size={17} weight="semi">{BOOKS[tab.book].name} {tab.chapter}</UIText>
-              <Icon name="chevDown" size={16} color={theme.ink3} strokeWidth={2} />
-            </Pressable>
-            <Pressable onPress={() => setSheet('version')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 16 }} accessibilityLabel="Escolher versão">
-              <UIText size={14} weight="med" color={theme.ink2}>{versionById(tab.version).code}</UIText>
-              <Icon name="chevDown" size={14} color={theme.ink3} strokeWidth={2} />
-            </Pressable>
-            <View style={{ flex: 1 }} />
-            {settings.showSearch && <IconButton label="Buscar" onPress={onSearch}><Icon name="search" color={theme.ink2} /></IconButton>}
-            {settings.showTabs && <IconButton label="Abas" onPress={onTabs}>
-              <Icon name="tabs" color={theme.ink2} />
-              <UIText size={10} weight="semi" color={theme.accent} style={{ position: 'absolute', top: 6, right: 6 }}>{state.tabs.length}</UIText>
-            </IconButton>}
-            {settings.showAa && <IconButton label="Conforto de leitura" onPress={() => setSheet('comfort')}>
-              <Text style={{ fontFamily: rf.semi, fontSize: 19, color: theme.ink2, letterSpacing: -0.4 }}>A<Text style={{ fontSize: 14 }}>a</Text></Text>
-            </IconButton>}
+          <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, gap: 2 }}>
+            {topOrder.filter((id) => id === 'spacer' || id === 'passage' || !topOff(id)).map(renderTop)}
           </View>
         )}
       </View>
 
-      {!selecting && <ReadWave />}
+      {!selecting && settings.progressPos === 'topo' && <ReadWave />}
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-      <ScrollView ref={scroll} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
-          <View key={i}>
-            <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
+          <View key={i} onLayout={(e) => { paraY.current[i] = e.nativeEvent.layout.y; paraH.current[i] = e.nativeEvent.layout.height; }}>
+            <Text onTextLayout={(e) => { paraLines.current[i] = e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height })); }} style={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: settings.verseLayout === 'linhas' ? 8 : 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
             {p.filter((v) => state.comments[keyOf(v)]).map(commentBlock)}
           </View>
         ))}
@@ -213,52 +280,60 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
         </View>
       </ScrollView>
       </Animated.View>
+      {!selecting && settings.progressPos === 'rodape' && <ReadWave />}
 
       {children}
 
       {bar.mounted && (
-        <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
+        <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [shift(48), 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: theme.line, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: insets.bottom + 4, elevation: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: -4 } }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginTop: 8 }} />
           {(colorsOpen || quick) && (
-            <View style={{ paddingHorizontal: 20, paddingTop: quick ? 10 : 14, paddingBottom: quick ? 10 : 16, borderBottomWidth: 1, borderBottomColor: theme.line }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: quick ? 6 : 12 }}>
-                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar {sel.length > 1 ? `${sel.length} versículos` : 'versículo'}</UIText>
+            <View style={{ paddingTop: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 }}>
+                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar</UIText>
                 {sel.some((v) => state.highlights[keyOf(v)] !== undefined) && (
                   <Pressable hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
-                    style={{ minHeight: 32, justifyContent: 'center' }}>
-                    <UIText size={13} weight="semi" color={theme.accent}>Remover grifo</UIText>
+                    style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, borderColor: theme.line, justifyContent: 'center' }}>
+                    <UIText size={12.5} weight="semi" color={theme.ink2}>Remover grifo</UIText>
                   </Pressable>
                 )}
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 4 }}>
                 {state.hlPalette.map((c, i) => {
                   const cur = hlCurrent === i;
                   return (
                     <Pressable key={i} accessibilityLabel={`Grifar: ${c.name}`}
                       onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
-                      style={({ pressed }) => ({ alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1, minWidth: 64 })}>
-                      <View style={{ width: '100%', height: quick ? 38 : 46, borderRadius: theme.r.sm, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.accent : theme.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
-                        {cur ? <Icon name="check" size={18} color={theme.ink} /> : <Text style={{ fontFamily: rf.regular, fontSize: 16, color: theme.ink }}>Aa</Text>}
+                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 8, paddingRight: 14, borderRadius: 21, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.ink : 'transparent', opacity: pressed ? 0.65 : 1 })}>
+                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c.color, alignItems: 'center', justifyContent: 'center' }}>
+                        {cur && <Icon name="check" size={16} color={lumOf(c.color) > 0.55 ? '#1a1a1a' : '#fff'} strokeWidth={2.6} />}
                       </View>
-                      <UIText size={11} weight={cur ? 'semi' : 'med'} color={cur ? theme.ink : theme.ink2} numberOfLines={1} style={{ maxWidth: 84 }}>{c.name || 'Sem nome'}</UIText>
+                      <UIText size={13} weight="semi" color={theme.ink} numberOfLines={1} style={{ maxWidth: 96 }}>{c.name || 'Sem nome'}</UIText>
                     </Pressable>
                   );
                 })}
               </ScrollView>
             </View>
           )}
-          <View style={{ flexDirection: 'row', height: 58 }}>
-            {([
-              ...(quick ? [] : [['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen]]),
-              ['comment', 'Comentar', () => setSheet('comment'), false],
-              ['copy', 'Copiar', async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, false],
-              ['rows', 'Comparar', () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, false],
-              ['share', 'Enviar', () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }).catch(() => {}); }, false],
-            ] as [any, string, () => void, boolean][]).map(([icon, label, fn, on]) => (
-              <Pressable key={label} onPress={fn} style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, opacity: pressed ? 0.5 : 1 })}>
-                <Icon name={icon} size={22} color={on ? theme.accent : theme.ink2} />
-                <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink2}>{label}</UIText>
-              </Pressable>
-            ))}
+          <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 8 }}>
+            {actionOrder.filter((id) => !(L?.actionsOff ?? []).includes(id) && !(id === 'mark' && quick)).map((id) => {
+              const savedAll = sel.length > 0 && sel.every((v) => state.saved[keyOf(v)] !== undefined);
+              const defs: Record<string, [any, string, () => void, boolean]> = {
+                mark: ['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen],
+                comment: ['comment', 'Comentar', () => setSheet('comment'), false],
+                save: ['bookmark', savedAll ? 'Salvo' : 'Salvar', () => { bump(); dispatch({ type: 'saveVerses', keys: sel.map(keyOf), on: !savedAll }); setSel([]); setColorsOpen(false); }, savedAll],
+                copy: ['copy', 'Copiar', async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, false],
+                compare: ['rows', 'Comparar', () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, false],
+                share: ['share', 'Enviar', () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }).catch(() => {}); }, false],
+              };
+              const [icon, label, fn, on] = defs[id];
+              return (
+                <Pressable key={id} onPress={fn} accessibilityLabel={label} style={({ pressed }) => ({ flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: theme.r.md, backgroundColor: on ? theme.soft : 'transparent', opacity: pressed ? 0.5 : 1 })}>
+                  <Icon name={icon} size={22} color={on ? theme.accent : theme.ink2} active={on && id === 'save'} />
+                  <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink2}>{label}</UIText>
+                </Pressable>
+              );
+            })}
           </View>
         </Animated.View>
       )}
@@ -272,3 +347,5 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
     </View>
   );
 }
+
+const lumOf = (hex: string) => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0.5; const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };

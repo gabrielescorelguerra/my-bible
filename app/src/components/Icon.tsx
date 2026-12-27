@@ -3,7 +3,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'book' | 'note' | 'set' | 'search' | 'tabs' | 'chevDown' | 'back' | 'close' | 'plus' | 'chevL' | 'chevR'
-  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open';
+  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open' | 'bookmark' | 'mic' | 'grip' | 'eye' | 'eyeOff';
 
 interface Props { name: IconName; size?: number; color: string; active?: boolean; strokeWidth?: number }
 
@@ -49,6 +49,11 @@ export function Icon({ name, size = 24, color, active, strokeWidth = 1.8 }: Prop
     case 'trash': body = <Path {...p} d="M5 7h14M10 7V4.5h4V7M7 7l.8 11.5a1.5 1.5 0 001.5 1.4h5.4a1.5 1.5 0 001.5-1.4L17 7M10.5 11v5M13.5 11v5" />; break;
     case 'rows': body = (<><Rect {...p} x={4} y={4} width={16} height={7} rx={2} /><Rect {...p} x={4} y={13} width={16} height={7} rx={2} /></>); break;
     case 'open': body = <Path {...p} d="M13.5 5H19v5.5M19 5l-8 8M10 6.5H7.5A2.5 2.5 0 005 9v8a2.5 2.5 0 002.5 2.5h8A2.5 2.5 0 0018 17v-2.5" />; break;
+    case 'bookmark': body = <Path {...p} {...f} d="M7 4.5h10a1 1 0 011 1V20l-6-4.2L6 20V5.5a1 1 0 011-1z" />; break;
+    case 'mic': body = (<><Rect {...p} {...f} x={9} y={3.5} width={6} height={10.5} rx={3} /><Path {...p} d="M6 11.5a6 6 0 0012 0M12 17.5V21" /></>); break;
+    case 'grip': body = (<><Circle cx={9} cy={7} r={1.4} fill={color} /><Circle cx={15} cy={7} r={1.4} fill={color} /><Circle cx={9} cy={12} r={1.4} fill={color} /><Circle cx={15} cy={12} r={1.4} fill={color} /><Circle cx={9} cy={17} r={1.4} fill={color} /><Circle cx={15} cy={17} r={1.4} fill={color} /></>); break;
+    case 'eye': body = (<><Path {...p} d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z" /><Circle {...p} cx={12} cy={12} r={2.6} /></>); break;
+    case 'eyeOff': body = <Path {...p} d="M4 4l16 16M9.8 6.3A9.6 9.6 0 0112 6c5.8 0 9 6 9 6a15 15 0 01-3.1 3.7M6.2 8.2C4.2 9.8 3 12 3 12s3.2 6 9 6c1.4 0 2.6-.3 3.7-.8M10.2 10.2a2.6 2.6 0 003.6 3.6" />; break;
   }
   return <Svg width={size} height={size} viewBox="0 0 24 24">{body}</Svg>;
 }

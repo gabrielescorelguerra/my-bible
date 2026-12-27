@@ -12,6 +12,7 @@ import { sup } from '../lib/linked';
 import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
 import { Snake } from '../geg/ui';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
+import { BookCell, BookColor, BookStyle, CELL_WIDTH } from '../components/BookCell';
 
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
 
@@ -55,12 +56,63 @@ function Preview() {
   );
 }
 
-export function SettingsScreen() {
+function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { theme } = useStore();
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label} style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.soft : 'transparent', justifyContent: 'center' }}>
+      <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{label}</UIText>
+    </Pressable>
+  );
+}
+
+/** Lista de fontes: cada uma mostrada com um trecho do texto, no tamanho de leitura. */
+function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { state, dispatch, theme } = useStore();
+  const s = state.settings;
+  const lh = Math.round(Math.min(s.fontSize, 22) * LINE_HEIGHTS[s.lineHeight]);
+  return (
+    <Sheet visible={visible} onClose={onClose} maxHeight={0.88}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 6 }}>
+        <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Fonte do texto</UIText>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.max(14, s.fontSize - 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Pressable>
+          <UIText weight="semi" style={{ width: 28, textAlign: 'center' }}>{s.fontSize}</UIText>
+          <Pressable onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.min(30, s.fontSize + 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Aumentar texto"><UIText size={22} weight="med">A</UIText></Pressable>
+        </View>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {(Object.keys(READ_FONTS) as ReadFontId[]).map((id) => {
+          const f = READ_FONTS[id];
+          const on = s.readFont === id;
+          return (
+            <View key={id}>
+              <Hairline />
+              <Pressable onPress={() => dispatch({ type: 'settings', patch: { readFont: id } })} accessibilityLabel={`Fonte ${f.name}`} style={({ pressed }) => ({ paddingHorizontal: 20, paddingVertical: 14, backgroundColor: on ? theme.soft : 'transparent', opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <UIText size={13} weight="semi" color={on ? theme.accent : theme.ink2}>{f.name} <UIText size={12} color={theme.ink3}>· {f.kind}</UIText></UIText>
+                  {on && <Icon name="check" size={18} color={theme.accent} />}
+                </View>
+                <Text style={{ fontFamily: s.weight === 'forte' ? f.semi : f.regular, fontSize: Math.min(s.fontSize, 22), lineHeight: lh, color: theme.ink }}>
+                  <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(Math.min(s.fontSize, 22) * 0.9), color: theme.ink3 }}>{sup(1)} </Text>
+                  No princípio, Deus criou os céus e a terra. Deus disse: “Haja luz”, e houve luz.
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+        <View style={{ height: 12 }} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
   const { state, dispatch, theme, newId } = useStore();
   const insets = useSafeAreaInsets();
   const s = state.settings;
   const [pickVersion, setPickVersion] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [fontOpen, setFontOpen] = useState(false);
   const [custom, setCustom] = useState(false);
   const [hlEdit, setHlEdit] = useState<number | null>(null); // -1 = nova cor
   const [hex, setHex] = useState('#B4532A');
@@ -217,22 +269,20 @@ export function SettingsScreen() {
           </View>
         </Row>
         <Hairline />
-        <Row title="Fonte" hint="Toque para trocar; o texto da prévia muda na hora" stack>
-          <View style={{ gap: 2 }}>
-            {(Object.keys(READ_FONTS) as ReadFontId[]).map((id) => {
-              const on = s.readFont === id;
-              return (
-                <Pressable key={id} onPress={() => set({ readFont: id })} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: theme.r.sm, paddingHorizontal: 4 }} accessibilityLabel={`Fonte ${READ_FONTS[id].name}`}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: READ_FONTS[id].regular, fontSize: 19, color: on ? theme.accent : theme.ink }}>{READ_FONTS[id].name}</Text>
-                    <UIText size={11.5} color={theme.ink3}>{READ_FONTS[id].kind}</UIText>
-                  </View>
-                  {on && <Icon name="check" size={18} color={theme.accent} />}
-                </Pressable>
-              );
-            })}
+        <Pressable onPress={() => setFontOpen(true)} accessibilityLabel="Escolher fonte" style={{ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <UIText size={15}>Fonte</UIText>
+            <UIText size={12} color={theme.ink3} style={{ marginTop: 2 }}>{READ_FONTS[s.readFont].kind}</UIText>
           </View>
-        </Row>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontFamily: READ_FONTS[s.readFont].regular, fontSize: 20, color: theme.accent }}>{READ_FONTS[s.readFont].name}</Text>
+            <Icon name="chevR" size={18} color={theme.ink3} />
+          </View>
+        </Pressable>
+        <Hairline />
+        <Row title="Peso do texto"><Segmented value={s.weight} onChange={(v) => set({ weight: v })} options={[{ id: 'normal', label: 'Normal' }, { id: 'forte', label: 'Mais forte' }]} /></Row>
+        <Hairline />
+        <Row title="Versículos" hint="Texto corrido (como livro) ou um versículo por linha"><Segmented value={s.verseLayout} onChange={(v) => set({ verseLayout: v })} options={[{ id: 'paragrafo', label: 'Corrido' }, { id: 'linhas', label: 'Por linha' }]} /></Row>
         <Hairline />
         <Row title="Espaço entre linhas">
           <Segmented<LineHeightId> value={s.lineHeight} onChange={(v) => set({ lineHeight: v })} options={[{ id: 'justo', label: 'Justo' }, { id: 'normal', label: 'Normal' }, { id: 'amplo', label: 'Amplo' }]} />
@@ -251,24 +301,54 @@ export function SettingsScreen() {
         </Row>
 
         <Section title="Interface" />
-        <Row title="Rótulos na barra inferior" hint="Desligado, ficam só os ícones">{sw(s.navLabels, (v) => set({ navLabels: v }))}</Row>
+        <Pressable onPress={onLayout} accessibilityLabel="Organizar tela" style={({ pressed }) => ({ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}>
+          <View style={{ flex: 1 }}>
+            <UIText size={15}>Organizar tela</UIText>
+            <UIText size={12} color={theme.ink3} style={{ marginTop: 2, lineHeight: 17 }}>Arraste para mudar a posição dos botões do topo, da seleção e das abas; barra de progresso e rótulos</UIText>
+          </View>
+          <Icon name="chevR" size={18} color={theme.ink3} />
+        </Pressable>
         <Hairline />
-        <Row title="Atalho de busca" hint="No topo da leitura">{sw(s.showSearch, (v) => set({ showSearch: v }))}</Row>
-        <Hairline />
-        <Row title="Atalho de abas" hint="No topo da leitura">{sw(s.showTabs, (v) => set({ showTabs: v }))}</Row>
-        <Hairline />
-        <Row title="Atalho de conforto de leitura (Aa)" hint="Tamanho, espaço e tema rápidos">{sw(s.showAa, (v) => set({ showAa: v }))}</Row>
-        <Hairline />
-        <Row title="Agrupar livros por" hint="No seletor de livros e capítulos">
-          <Segmented value={s.bookGroups} onChange={(v) => set({ bookGroups: v })} options={[{ id: 'divisao', label: 'Divisão' }, { id: 'testamento', label: 'Testamento' }]} />
+        <Row title="Ao tocar num versículo" hint="Como ele aparece marcado" stack>
+          <Segmented value={s.verseMark} onChange={(v) => set({ verseMark: v })} options={[{ id: 'pontilhado', label: 'Pontilhado' }, { id: 'sublinhado', label: 'Sublinhado' }, { id: 'fundo', label: 'Fundo' }]} />
         </Row>
         <Hairline />
-        <Row title="Cores nas divisões" hint="Cada divisão dos livros (Pentateuco, Profetas…) ganha uma cor no seletor">{sw(s.groupColors, (v) => set({ groupColors: v }))}</Row>
+        <Row title="Tela sempre acesa" hint="Não apaga enquanto o app está aberto (útil para pregar)">{sw(s.keepAwake, (v) => set({ keepAwake: v }))}</Row>
         <Hairline />
         <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
 
+        <Section title="Seletor de livros" />
+        <Row title="Agrupar por" hint="Divisão (Pentateuco, Profetas…) ou testamento">
+          <Segmented value={s.bookGroups} onChange={(v) => set({ bookGroups: v })} options={[{ id: 'divisao', label: 'Divisão' }, { id: 'testamento', label: 'Testamento' }]} />
+        </Row>
+        <Hairline />
+        <Row title="Jeito de listar" stack>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {([['colunas', 'Colunas'], ['lista', 'Lista'], ['grade', 'Grade'], ['blocos', 'Blocos']] as [BookStyle, string][]).map(([id, label]) => (
+              <Chip key={id} on={s.bookStyle === id} label={label} onPress={() => set({ bookStyle: id })} />
+            ))}
+          </View>
+        </Row>
+        <Row title="Cor das divisões" hint="Como a cor de cada divisão aparece nos livros" stack>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip on={!s.groupColors} label="Sem cor" onPress={() => set({ groupColors: false })} />
+            {([['barra', 'Barra'], ['ponto', 'Ponto'], ['fundo', 'Fundo'], ['texto', 'Texto'], ['contorno', 'Contorno']] as [BookColor, string][]).map(([id, label]) => (
+              <Chip key={id} on={s.groupColors && s.bookColor === id} label={label} onPress={() => set({ groupColors: true, bookColor: id })} />
+            ))}
+          </View>
+        </Row>
+        <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', borderRadius: theme.r.md, borderWidth: 1, borderColor: theme.line, padding: 8 }}>
+            {[0, 1, 39, 43, 44, 65].map((i) => <BookCell key={i} idx={i} style={s.bookStyle} color={s.bookColor} colors={s.groupColors} />)}
+          </View>
+        </View>
+
         <Section title="Grifos" />
         <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
+        <Hairline />
+        <Row title="Intensidade dos grifos" stack>
+          <Segmented value={s.hlStrength} onChange={(v) => set({ hlStrength: v })} options={[{ id: 'suave', label: 'Suave' }, { id: 'normal', label: 'Normal' }, { id: 'forte', label: 'Forte' }]} />
+        </Row>
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 8, lineHeight: 17 }}>
           Dê um nome a cada cor para usá-la como categoria (ex.: Fé, Esperança, Promessa). Em Notas › Grifos você vê os versículos agrupados por nome.
         </UIText>
@@ -297,9 +377,16 @@ export function SettingsScreen() {
         )}
 
         <Section title="Detecção de fala" />
-        <Row title="Ouvir e abrir versículos" hint={Platform.OS === 'android' ? 'Usa o microfone com o app aberto. Diga “João três dezesseis” e aparece um aviso para abrir em nova aba.' : 'Disponível apenas no app Android.'}>
+        <Row title="Ouvir e abrir versículos" hint={Platform.OS === 'android' ? 'Usa o microfone com o app aberto. Entende “João 3:16”, “capítulo 3 no versículo 16”, “versículo 16 de João 3” e até só “versículo 5” (no capítulo aberto).' : 'Disponível apenas no app Android.'}>
           {sw(s.listen && Platform.OS === 'android', (v) => set({ listen: v }))}
         </Row>
+        <Hairline />
+        <Row title="Sensibilidade" hint="Mais alta aceita erros de pronúncia e de transcrição, e capta melhor quem está longe. Se errar muito, volte para Normal." stack>
+          <Segmented<'0' | '1' | '2'> value={String(s.listenSens) as '0' | '1' | '2'} onChange={(v) => set({ listenSens: Number(v) as 0 | 1 | 2 })} options={[{ id: '0', label: 'Normal' }, { id: '1', label: 'Alta' }, { id: '2', label: 'Máxima' }]} />
+        </Row>
+        <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 6, lineHeight: 17 }}>
+          Dica: o aviso “Ouvindo” mostra o volume captado. Se as barras quase não mexem, aproxime o celular de quem fala ou da caixa de som.
+        </UIText>
 
         <Section title="Bíblia" />
         <Pressable onPress={() => setPickVersion(true)} style={{ paddingHorizontal: 20, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -309,10 +396,11 @@ export function SettingsScreen() {
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.6{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.7{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
       </ScrollView>
 
+      <FontSheet visible={fontOpen} onClose={() => setFontOpen(false)} />
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />
       <ColorSheet visible={custom} onClose={() => setCustom(false)} initial={hex} title="Cor personalizada" onApply={(h) => set({ accent: h })} />
       <ColorSheet visible={hlEdit !== null} onClose={() => setHlEdit(null)} initial={hlEdit !== null && hlEdit >= 0 ? state.hlPalette[hlEdit]?.color ?? '#F2C94C' : '#F2C94C'} title="Cor do grifo"

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Note, useStore } from '../store';
@@ -10,6 +10,7 @@ import { FONT, READ_FONTS, hlBg } from '../theme';
 import { Segmented } from '../components/ui';
 import type { Ref } from '../data/bible';
 import { Snake } from '../geg/ui';
+import { onNotesMode, takeNotesMode } from '../lib/focus';
 
 export const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -26,12 +27,14 @@ export const noteQuote = (n: Note, version: string) => {
 };
 
 export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => void; onNew: () => void; onGo: (r: Ref) => void }) {
-  const { state, theme } = useStore();
+  const { state, theme, dispatch } = useStore();
   const insets = useSafeAreaInsets();
   const rf = READ_FONTS[state.settings.readFont];
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
-  const [mode, setMode] = useState<'notas' | 'grifos'>('notas');
+  const [mode, setMode] = useState<'notas' | 'grifos' | 'salvos'>('notas');
+  useEffect(() => { const m = takeNotesMode(); if (m === 'salvos') setMode('salvos'); return onNotesMode((x) => { if (x === 'salvos') setMode('salvos'); }); }, []);
+  const salvos = useMemo(() => Object.entries(state.saved).map(([k, at]) => { const [b, c, v] = k.split(':').map(Number); return { key: k, at, book: b, chapter: c, verse: v }; }).sort((x, y) => y.at - x.at), [state.saved]);
   const [cat, setCat] = useState<number | null>(null);
   const groups = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -59,9 +62,9 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
         <IconButton label="Nova nota" onPress={onNew}><Icon name="plus" color={theme.accent} /></IconButton>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingBottom: 10, letterSpacing: -0.6 }}>{mode === 'notas' ? 'Notas' : 'Grifos'}</UIText>
+        <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingBottom: 10, letterSpacing: -0.6 }}>{mode === 'notas' ? 'Notas' : mode === 'grifos' ? 'Grifos' : 'Salvos'}</UIText>
         <View style={{ paddingHorizontal: 20, paddingBottom: 4, alignItems: 'flex-start' }}>
-          <Segmented value={mode} onChange={setMode} options={[{ id: 'notas', label: 'Notas' }, { id: 'grifos', label: 'Grifos' }]} />
+          <Segmented value={mode} onChange={setMode} options={[{ id: 'notas', label: 'Notas' }, { id: 'grifos', label: 'Grifos' }, { id: 'salvos', label: 'Salvos' }]} />
         </View>
         {mode === 'grifos' && (
           <View>
@@ -97,6 +100,28 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
             {!grifos.filter((g) => cat === null || g.idx === cat).length && (
               <UIText color={theme.ink3} size={15} style={{ paddingHorizontal: 20, paddingTop: 12, lineHeight: 22 }}>Nenhum versículo grifado aqui ainda. Selecione um versículo na leitura e escolha uma cor.</UIText>
             )}
+          </View>
+        )}
+        {mode === 'salvos' && (
+          <View>
+            {salvos.map((g) => {
+              const text = loadChapter(state.settings.version, g.book, g.chapter)[g.verse - 1] ?? '';
+              return (
+                <View key={g.key}>
+                  <Hairline />
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                    <Pressable onPress={() => onGo({ book: g.book, chapter: g.chapter, verse: g.verse })} style={({ pressed }) => ({ flex: 1, paddingLeft: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+                      <UIText size={12} weight="semi" color={theme.accent} style={{ marginBottom: 6 }}>{refLabel(g.book, g.chapter, g.verse)} · {fmtDate(g.at)}</UIText>
+                      <Text numberOfLines={4} style={{ fontFamily: rf.regular, fontSize: 16, lineHeight: 24, color: theme.ink }}>{text}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => dispatch({ type: 'saveVerses', keys: [g.key], on: false })} accessibilityLabel={`Remover ${refLabel(g.book, g.chapter, g.verse)} dos salvos`} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="bookmark" size={20} color={theme.accent} active />
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+            {!salvos.length && <UIText color={theme.ink3} size={15} style={{ paddingHorizontal: 20, paddingTop: 12, lineHeight: 22 }}>Nenhum versículo salvo. Selecione um versículo na leitura e toque em Salvar.</UIText>}
           </View>
         )}
         {mode === 'notas' && !groups.length && (

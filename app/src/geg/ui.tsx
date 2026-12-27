@@ -24,11 +24,23 @@ export function Snake({ height = 150 }: { height?: number }) {
 const listeners = new Set<(v: number) => void>();
 export const publishProgress = (v: number) => listeners.forEach((f) => f(v));
 
+/** Barra de progresso de leitura: onda (GEG), linha fina ou nenhuma. Posição (topo/rodapé) é decidida por quem a coloca. */
 export function ReadWave() {
-  const { style } = useStore();
+  const { style, state, theme } = useStore();
   const [v, setV] = useState(0);
   useEffect(() => { listeners.add(setV); return () => { listeners.delete(setV); }; }, []);
-  if (!style.wave) return null;
+  const p = state.settings.progress;
+  const mode = p === 'auto' ? (style.wave ? 'onda' : 'nenhuma') : p;
+  if (mode === 'nenhuma') return null;
+  if (mode === 'linha') {
+    return (
+      <View style={{ paddingHorizontal: 20, height: 12, justifyContent: 'center' }} accessibilityRole="progressbar" accessibilityLabel="Progresso de leitura do capítulo" accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}>
+        <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.line, overflow: 'hidden' }}>
+          <View style={{ width: `${Math.round(v * 1000) / 10}%`, height: '100%', borderRadius: 2, backgroundColor: theme.accent }} />
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{ paddingHorizontal: 20, height: 12, justifyContent: 'center' }}>
       <ProgressoOnda valor={v} rotulo="Progresso de leitura do capítulo" assenta />

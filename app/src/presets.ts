@@ -20,15 +20,25 @@ export interface Appearance {
   showAa: boolean;
   groupColors: boolean; // cores nas divisões dos livros
   bookGroups: 'testamento' | 'divisao'; // como os livros são agrupados no seletor
+  navMode: 'todos' | 'ativo'; // rótulos da barra inferior: em todas as abas ou só na atual
+  progress: 'auto' | 'onda' | 'linha' | 'nenhuma'; // barra de progresso de leitura (auto = a do estilo)
+  progressPos: 'topo' | 'rodape';
+  bookStyle: 'colunas' | 'lista' | 'grade' | 'blocos'; // jeito de listar os livros no seletor
+  bookColor: 'barra' | 'ponto' | 'fundo' | 'texto' | 'contorno'; // como a cor da divisão aparece
+  verseMark: 'pontilhado' | 'sublinhado' | 'fundo'; // como o versículo tocado aparece marcado
+  verseLayout: 'paragrafo' | 'linhas'; // texto corrido ou um versículo por linha
+  weight: 'normal' | 'forte'; // peso do texto bíblico
+  hlStrength: 'suave' | 'normal' | 'forte'; // intensidade dos grifos
 }
 
 export const APPEARANCE_KEYS: (keyof Appearance)[] = [
-  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors',
+  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors', 'navMode', 'progress', 'progressPos', 'bookStyle', 'bookColor', 'verseMark', 'verseLayout', 'weight', 'hlStrength',
 ];
 
 export const DEFAULT_APPEARANCE: Appearance = {
   style: 'classico', theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
   margins: 'normal', align: 'esquerda', verseNums: 'sobrescrito', navLabels: true, showSearch: true, showTabs: true, showAa: true, bookGroups: 'divisao',
+  navMode: 'todos', progress: 'auto', progressPos: 'topo', bookStyle: 'colunas', bookColor: 'barra', verseMark: 'pontilhado', verseLayout: 'paragrafo', weight: 'normal', hlStrength: 'normal',
 };
 
 export interface Preset { id: string; name: string; hint: string; appearance: Appearance; builtin?: boolean }

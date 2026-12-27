@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo } from 'react-native';
-import { THEMES, Theme, ACCENTS, RADII, FONT } from './theme';
+import { THEMES, Theme, ACCENTS, RADII, FONT, HL } from './theme';
 import { STYLES, StyleInfo, temaGeg, GegResult } from './geg/estilos';
 import { setMotion } from './lib/anim';
 import { Appearance, DEFAULT_APPEARANCE, Preset, pickAppearance } from './presets';
 import { BOOKS } from './data/books';
 import { setHapticsEnabled } from './lib/haptics';
+import { DEFAULT_LAYOUT, LayoutCfg } from './lib/layout';
 
 export interface Settings extends Appearance {
   version: string;
@@ -14,6 +15,9 @@ export interface Settings extends Appearance {
   haptics: boolean;
   listen: boolean; // detecção de fala (microfone)
   quickHighlight: boolean; // cores de grifo direto na seleção
+  listenSens: 0 | 1 | 2; // sensibilidade da fala: normal, alta, máxima
+  keepAwake: boolean; // tela acesa durante a leitura
+  layout: LayoutCfg; // ordem e visibilidade das peças da tela
 }
 export interface HlColor { color: string; name: string }
 export const DEFAULT_HL: HlColor[] = [
@@ -31,6 +35,7 @@ export interface State {
   notes: Note[];
   presets: Preset[]; // presets do usuário
   undo: { label: string; prev: Partial<State> } | null; // última mudança desfazível (não é salva)
+  saved: Record<string, number>; // versículos salvos: chave -> quando
   hlPalette: HlColor[]; // cores de grifo (índice = valor em highlights), com nome/categoria
 }
 
@@ -40,7 +45,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, listenSens: 1, keepAwake: false, layout: DEFAULT_LAYOUT },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},
@@ -48,6 +53,7 @@ const initial = (): State => {
     notes: [],
     presets: [],
     hlPalette: DEFAULT_HL,
+    saved: {},
     undo: null,
   };
 };
@@ -70,6 +76,7 @@ type Action =
   | { type: 'applyAppearance'; appearance: Appearance }
   | { type: 'savePreset'; id: string; name: string }
   | { type: 'deletePreset'; id: string }
+  | { type: 'saveVerses'; keys: string[]; on: boolean }
   | { type: 'undo' }
   | { type: 'undoClear' };
 
@@ -80,6 +87,7 @@ function reducer(s: State, a: Action): State {
   if (n === s) return s;
   // o que muda na hora ganha um aviso com "Desfazer" (estilo GEG)
   if (a.type === 'highlight' && a.keys.some((k) => s.highlights[k] !== undefined)) return { ...n, undo: { label: a.color === null ? 'Grifo removido' : 'Grifo alterado', prev: { highlights: s.highlights } } };
+  if (a.type === 'saveVerses') return { ...n, undo: { label: a.on ? 'Versículo salvo' : 'Removido dos salvos', prev: { saved: s.saved } } };
   if (a.type === 'noteDelete') return { ...n, undo: { label: 'Nota excluída', prev: { notes: s.notes } } };
   if (a.type === 'closeTab') return { ...n, undo: { label: 'Aba fechada', prev: { tabs: s.tabs, active: s.active } } };
   if (a.type === 'hlRemove') return { ...n, undo: { label: 'Cor removida', prev: { hlPalette: s.hlPalette, highlights: s.highlights } } };
@@ -137,13 +145,18 @@ function base(s: State, a: Action): State {
       return { ...s, notes: exists ? s.notes.map((n) => (n.id === a.note.id ? a.note : n)) : [a.note, ...s.notes] };
     }
     case 'applyAppearance':
-      return { ...s, settings: { ...s.settings, ...a.appearance } };
+      return { ...s, settings: { ...s.settings, ...DEFAULT_APPEARANCE, ...a.appearance } };
     case 'savePreset': {
       const p: Preset = { id: a.id, name: a.name.trim().slice(0, 28) || 'Meu preset', hint: 'Seu preset', appearance: pickAppearance(s.settings) };
       return { ...s, presets: [...s.presets.filter((x) => x.id !== a.id), p].slice(-12) };
     }
     case 'deletePreset':
       return { ...s, presets: s.presets.filter((x) => x.id !== a.id) };
+    case 'saveVerses': {
+      const sv = { ...s.saved };
+      a.keys.forEach((k) => (a.on ? (sv[k] = Date.now()) : delete sv[k]));
+      return { ...s, saved: sv };
+    }
     case 'noteDelete':
       return { ...s, notes: s.notes.filter((n) => n.id !== a.id) };
     default:
@@ -201,6 +214,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // movimento e fonte de interface seguem o estilo (módulos lidos pelos componentes)
     setMotion({ k: geg?.motion.k ?? 1, shift: geg?.motion.shift ?? 1, spring: geg?.motion.spring ?? false, reduced });
     const ui = style.uiFont === 'jakarta' ? ['PlusJakartaSans_500Medium', 'PlusJakartaSans_600SemiBold', 'PlusJakartaSans_700Bold', 'PlusJakartaSans_800ExtraBold'] : ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold'];
+    HL.k = ({ suave: 0.7, normal: 1, forte: 1.4 } as const)[state.settings.hlStrength] ?? 1;
     [FONT.sans, FONT.sansMed, FONT.sansSemi, FONT.sansBold] = ui;
     return { state, dispatch, theme, tab, newId: uid, style, geg };
   }, [state, reduced]);

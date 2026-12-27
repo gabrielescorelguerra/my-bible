@@ -6,6 +6,7 @@ import { useStore } from '../store';
 import { BOOKS, DIVISION_COLORS, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
 import { VERSIONS } from '../data/versions';
 import { READ_FONTS, FONT } from '../theme';
+import { BookCell } from './BookCell';
 
 /** Seletor de passagem: filtro por nome, livros agrupados (por testamento ou por divisão) e grade de capítulos. */
 export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visible: boolean; onClose: () => void; book: number; chapter: number; onPick: (b: number, c: number) => void }) {
@@ -21,11 +22,9 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
 
   const colorsOn = state.settings.groupColors;
   const divColor = (b: number) => { const c = DIVISION_COLORS[divisionOf(b)]; return theme.dark ? c[1] : c[0]; };
+  const bst = state.settings.bookStyle, bcol = state.settings.bookColor;
   const bookRow = (idx: number, wide = false) => (
-    <Pressable key={idx} onPress={() => setPicked(idx)} style={{ width: wide ? '100%' : '50%', paddingVertical: 11, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      {colorsOn && <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: divColor(idx) }} />}
-      <UIText size={16} weight={idx === book ? 'semi' : 'regular'} color={idx === book ? theme.accent : theme.ink}>{BOOKS[idx].name}</UIText>
-    </Pressable>
+    <BookCell key={idx} idx={idx} current={idx === book} onPress={() => setPicked(idx)} style={wide ? 'lista' : bst} color={bcol} colors={colorsOn} />
   );
   return (
     <Sheet visible={visible} onClose={onClose} maxHeight={0.86}>
