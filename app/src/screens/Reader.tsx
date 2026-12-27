@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, ScrollViewInstance, Share, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, ScrollViewInstance, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../store';
@@ -14,6 +14,7 @@ import { ReadWave, publishProgress } from '../geg/ui';
 import { onFocus, requestNotesMode, takeFocus } from '../lib/focus';
 import { TOP_PIECES, ACTION_PIECES, fixOrder } from '../lib/layout';
 import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
+import { Dotted, webLines } from '../components/Dotted';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
 import { EASE_IN, EASE_OUT, dur, shift, usePresence } from '../lib/anim';
@@ -61,9 +62,10 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
   const [colorsOpen, setColorsOpen] = useState(false);
   const [flash, setFlash] = useState<number | null>(null);
   const paraY = useRef<Record<number, number>>({});
+  const paraEls = useRef<Record<number, any>>({});
   const paraH = useRef<Record<number, number>>({});
   const focusFn = useRef<() => void>(() => {});
-  const paraLines = useRef<Record<number, { text: string; y: number; height: number }[]>>({});
+  const paraLines = useRef<Record<number, { text: string; y: number; height: number; x?: number; width?: number }[]>>({});
   const viewH = useRef(600);
   const [sheet, setSheet] = useState<null | 'passage' | 'version' | 'comfort' | 'comment'>(null);
 
@@ -167,13 +169,12 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
   const nextLabel = tab.chapter < BOOKS[tab.book].chapters ? `${BOOKS[tab.book].name} ${tab.chapter + 1}` : `${BOOKS[(tab.book + 1) % 66].name} 1`;
 
   const weightFont = settings.weight === 'forte' ? rf.semi : rf.regular;
-  const dot = (t: string) => t.replace(/[A-Za-zÀ-ÿ0-9]/g, (c) => c + '\u0323');
   const verseNode = (v: number) => {
     const hlIdx = state.highlights[keyOf(v)];
     const selected = sel.includes(v) || flash === v;
     const saved = state.saved[keyOf(v)] !== undefined;
     const mark = settings.verseMark;
-    const body = selected && mark === 'pontilhado' ? dot(verses[v - 1]) : verses[v - 1];
+    const body = verses[v - 1];
     const numColor = saved ? theme.accent : theme.ink3;
     return (
       <Text key={v} onPress={() => toggle(v)} suppressHighlighting
@@ -264,8 +265,12 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
       <ScrollView ref={scroll} onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
-          <View key={i} onLayout={(e) => { paraY.current[i] = e.nativeEvent.layout.y; paraH.current[i] = e.nativeEvent.layout.height; }}>
-            <Text onTextLayout={(e) => { paraLines.current[i] = e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height })); }} style={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: settings.verseLayout === 'linhas' ? 8 : 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
+          <View key={i} onLayout={(e) => { paraY.current[i] = e.nativeEvent.layout.y; paraH.current[i] = e.nativeEvent.layout.height; if (Platform.OS === 'web') setTimeout(() => { const l = webLines(paraEls.current[i]); if (l?.length) paraLines.current[i] = l; }, 60); }}>
+            <Text ref={(r: any) => { paraEls.current[i] = r; }} onTextLayout={(e) => { paraLines.current[i] = e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height, x: l.x, width: l.width })); }} style={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: settings.verseLayout === 'linhas' ? 8 : 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
+            {settings.verseMark === 'pontilhado' && paraLines.current[i] && p.some((v) => sel.includes(v) || flash === v) && (
+              <Dotted lines={paraLines.current[i]} verses={p.filter((v) => sel.includes(v) || flash === v).map((v) => verses[v - 1])} fs={fs} color={theme.ink} justify={settings.align === 'justificado'}
+                textStyle={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh }} />
+            )}
             {p.filter((v) => state.comments[keyOf(v)]).map(commentBlock)}
           </View>
         ))}

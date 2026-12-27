@@ -26,14 +26,15 @@ export function BookCell({ idx, current, onPress, style: st, color: cm, colors }
   const eff: BookColor | null = !colors ? null : st === 'blocos' && cm !== 'contorno' ? 'fundo' : cm;
   const tint = eff === 'fundo' ? mix(col, theme.bg, theme.dark ? 0.26 : 0.16) : undefined;
   const nameColor = current ? theme.accent : eff === 'texto' ? col : theme.ink;
+  const rad = Math.min(theme.r.sm + 2, 8);
   const box = {
-    backgroundColor: tint, borderRadius: eff === 'fundo' || eff === 'contorno' || st === 'blocos' || st === 'grade' ? theme.r.md : 0,
-    borderWidth: eff === 'contorno' ? 1.5 : 0, borderColor: col,
+    backgroundColor: tint, borderRadius: eff === 'fundo' || eff === 'contorno' || st === 'blocos' || st === 'grade' ? rad : 0,
+    borderWidth: eff === 'contorno' ? 1 : 0, borderColor: mix(col, theme.bg, 0.55),
   };
   const marker = eff === 'barra' ? <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: col }} />
     : eff === 'ponto' ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col, marginHorizontal: 1 }} /> : null;
   const wrap = (children: React.ReactNode, style: object) => (
-    <View style={{ width: CELL_WIDTH[st] as any, padding: st === 'grade' || st === 'blocos' ? 3 : 0 }}>
+    <View style={{ width: CELL_WIDTH[st] as any, padding: st === 'grade' || st === 'blocos' ? 3 : eff === 'contorno' || eff === 'fundo' ? 2 : 0 }}>
       <Pressable onPress={onPress} accessibilityLabel={b.name} style={({ pressed }) => [box, style, { opacity: pressed ? 0.6 : 1 }]}>{children}</Pressable>
     </View>
   );
@@ -59,5 +60,5 @@ export function BookCell({ idx, current, onPress, style: st, color: cm, colors }
   return wrap(<>
     {marker}
     <UIText size={16} weight={current ? 'semi' : 'regular'} color={nameColor} numberOfLines={1} style={{ flexShrink: 1 }}>{b.name}</UIText>
-  </>, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 8 });
+  </>, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: eff === 'contorno' || eff === 'fundo' ? 8 : 11, paddingHorizontal: 10 });
 }

@@ -2,13 +2,13 @@
   "expo": {
     "name": "Minha Bíblia",
     "slug": "minha-biblia",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "newArchEnabled": true,
     "android": {
       "package": "app.minhabiblia",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#FAF8F5",
         "foregroundImage": "./assets/android-icon-foreground.png",
