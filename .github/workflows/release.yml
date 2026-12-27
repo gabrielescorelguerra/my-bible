@@ -41,7 +41,7 @@ jobs:
           VER="${TAG#v}"
           node -e "
             const fs=require('fs'); const j=JSON.parse(fs.readFileSync('app.json'));
-            j.expo.version='$VER'; j.expo.android.versionCode=${{ github.run_number }};
+            j.expo.version='$VER'; j.expo.android.versionCode=100 + ${{ github.run_number }};
             fs.writeFileSync('app.json', JSON.stringify(j,null,2));"
 
       - run: npm ci
@@ -60,7 +60,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/debug.keystore
             echo "Usando a chave fixa do repositório."
           else
-            echo "::warning::Sem secret KEYSTORE_BASE64: o APK usa uma chave nova e não atualiza por cima de versões anteriores."
+            echo "Sem secret KEYSTORE_BASE64: usa a chave padrão do modelo do Expo, a mesma dos APKs de teste."
           fi
 
       - name: Compilar APK
