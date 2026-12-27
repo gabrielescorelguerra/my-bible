@@ -1,7 +1,10 @@
 import { CornersId, LineHeightId, ReadFontId, ThemeId } from './theme';
 
 /** Tudo que muda a aparência e pode ser guardado num preset. */
+import type { StyleId } from './geg/estilos';
+
 export interface Appearance {
+  style: StyleId; // estilo de interface: clássico ou GEG (ritmo, sóbrio, expressivo)
   theme: ThemeId;
   accent: string; // 'tema' ou chave de ACCENTS
   corners: CornersId;
@@ -20,11 +23,11 @@ export interface Appearance {
 }
 
 export const APPEARANCE_KEYS: (keyof Appearance)[] = [
-  'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors',
+  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors',
 ];
 
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
+  style: 'classico', theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
   margins: 'normal', align: 'esquerda', verseNums: 'sobrescrito', navLabels: true, showSearch: true, showTabs: true, showAa: true, bookGroups: 'divisao',
 };
 
@@ -45,7 +48,13 @@ export const BUILTIN_PRESETS: Preset[] = [
     appearance: mk({ theme: 'preto', accent: 'dourado', corners: 'reto', fontSize: 22, lineHeight: 'amplo' }) },
   { id: 'compacto', name: 'Compacto', hint: 'Mais texto por tela', builtin: true,
     appearance: mk({ theme: 'floresta', fontSize: 17, lineHeight: 'justo', margins: 'estreita', corners: 'reto' }) },
+  { id: 'ritmo', name: 'GEG · Ritmo', hint: 'Laranja queimado, calmo, onda de leitura', builtin: true,
+    appearance: mk({ style: 'ritmo', readFont: 'lora', margins: 'normal', lineHeight: 'normal' }) },
+  { id: 'sobrio', name: 'GEG · Sóbrio', hint: 'Azul neutro, reto e rápido', builtin: true,
+    appearance: mk({ style: 'sobrio', readFont: 'source', fontSize: 18, lineHeight: 'justo' }) },
+  { id: 'expressivo', name: 'GEG · Expressivo', hint: 'Verde, cantos redondos, molas', builtin: true,
+    appearance: mk({ style: 'expressivo', readFont: 'crimson', fontSize: 20, lineHeight: 'amplo' }) },
 ];
 
-export const sameAppearance = (a: Appearance, b: Appearance) => APPEARANCE_KEYS.every((k) => a[k] === b[k]);
+export const sameAppearance = (a: Appearance, b: Appearance) => { const x = { ...DEFAULT_APPEARANCE, ...a }, y = { ...DEFAULT_APPEARANCE, ...b }; return APPEARANCE_KEYS.every((k) => x[k] === y[k]); };
 export const pickAppearance = (s: Appearance): Appearance => Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, s[k]])) as unknown as Appearance;

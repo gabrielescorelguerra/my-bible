@@ -9,6 +9,8 @@ import { versionById } from '../data/versions';
 import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId, hlBg } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
+import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
+import { Snake } from '../geg/ui';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
 
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
@@ -79,9 +81,43 @@ export function SettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <Snake height={170} />
       <ScrollView stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 6, letterSpacing: -0.6 }}>Ajustes</UIText>
         <Preview />
+
+        <Section title="Estilo da interface" />
+        <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10, lineHeight: 17 }}>
+          O Clássico é o visual original. Os outros usam o design system GEG Labs: cor, tipografia, forma e movimento próprios.
+        </UIText>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+          {STYLE_IDS.map((id) => {
+            const st = STYLES[id];
+            const dark = theme.dark;
+            const g = temaGeg(id, dark, undefined, false, THEMES.claro);
+            const t = g ? g.theme : THEMES[dark ? 'escuro' : 'claro'];
+            const on = s.style === id;
+            const uiFam = st.uiFont === 'jakarta' ? 'PlusJakartaSans_700Bold' : 'Inter_700Bold';
+            return (
+              <Pressable key={id} onPress={() => set({ style: id, ...(id !== 'classico' && !['claro', 'escuro'].includes(s.theme) ? { theme: dark ? 'escuro' : 'claro' } : {}) })} accessibilityLabel={`Estilo ${st.name}`}
+                style={{ width: 156, borderRadius: theme.r.md, backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: 12, gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ fontFamily: uiFam, fontSize: 15, color: t.ink }}>{st.name}</Text>
+                  {on && <Icon name="check" size={16} color={theme.accent} />}
+                </View>
+                <View style={{ gap: 6 }}>
+                  <View style={{ height: 6, width: '70%', borderRadius: 3, backgroundColor: t.accent }} />
+                  <View style={{ height: 6, width: '95%', borderRadius: 3, backgroundColor: t.line }} />
+                  <View style={{ height: 6, width: '82%', borderRadius: 3, backgroundColor: t.line }} />
+                </View>
+                <View style={{ height: 22, borderRadius: g ? g.theme.r.sm : 6, backgroundColor: t.soft, justifyContent: 'center', paddingHorizontal: 8 }}>
+                  <Text style={{ fontFamily: uiFam, fontSize: 10.5, color: t.accent }}>Rm 5:8</Text>
+                </View>
+                <Text numberOfLines={4} style={{ fontFamily: 'Inter_400Regular', fontSize: 11, lineHeight: 15, color: t.ink2, minHeight: 60 }}>{st.hint}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         <Section title="Presets" />
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
@@ -128,7 +164,7 @@ export function SettingsScreen() {
         <Section title="Aparência" />
         <Row title="Tema" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-            {(Object.keys(THEMES) as ThemeId[]).map((id) => {
+            {(Object.keys(THEMES) as ThemeId[]).filter((id) => s.style === 'classico' || id === 'claro' || id === 'escuro').map((id) => {
               const t = THEMES[id];
               const on = s.theme === id;
               return (
@@ -166,9 +202,11 @@ export function SettingsScreen() {
           </View>
         </Row>
         <Hairline />
+        {s.style === 'classico' && (<>
         <Row title="Formas" hint="Cantos de painéis, comentários e avisos">
           <Segmented<CornersId> value={s.corners} onChange={(v) => set({ corners: v })} options={[{ id: 'reto', label: 'Retos' }, { id: 'suave', label: 'Suaves' }, { id: 'redondo', label: 'Redondos' }]} />
         </Row>
+        </>)}
 
         <Section title="Leitura" />
         <Row title="Tamanho do texto">
@@ -271,7 +309,7 @@ export function SettingsScreen() {
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.5{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.6{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
       </ScrollView>
 

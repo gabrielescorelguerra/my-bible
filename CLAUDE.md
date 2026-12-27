@@ -1,0 +1,20 @@
+# Minha Bíblia
+
+App Android pessoal (Expo SDK 58 / React Native, TypeScript). O app fica em `app/`; `scripts/` converte os textos e prepara a prévia web.
+
+## Design
+GEG Labs Design System (https://github.com/geg-labs/geg-design), nível **Base**, versão 1.x (`@geg-labs/core` e `@geg-labs/native` 1.0.0, instalados dos `.tgz` das Releases).
+Perfis: `app/src/geg/estilos.ts` (um perfil por estilo). Componentes do produto: `app/src/components/`.
+Direção: app de leitura e estudo; composição principal **Leitura** (uma coluna de texto, sem cartões, divisórias finas); o texto bíblico é a coisa principal da tela.
+O que evita: painéis e cartões, cobrinha espalhada (só atrás de títulos e na onda de progresso de leitura), movimento que atrapalhe a leitura.
+Diferenças em relação ao guia: o estilo **Clássico** (padrão) é anterior ao design system e continua disponível; navegação, abas e seletor são do produto (não usam `Estrutura` nem `NavegacaoInferior`); as cores dos grifos são do usuário, não papéis do sistema.
+
+Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro, reto, movimento preciso), Expressivo (verde, cantos redondos, molas).
+- Tema do app nos estilos GEG vem de `criarTema(perfil, modo)`; só claro/escuro.
+- Movimento: `app/src/lib/anim.ts` (`dur`, `shift`, `enter`) segue o perfil de movimento e respeita movimento reduzido do sistema.
+- Cor só por papel nos estilos GEG; a cor de destaque escolhida em Ajustes vira `marca.primaria` e gera todos os papéis.
+
+## Convenções
+- Texto de interface em português, curto e direto.
+- `npx tsc --noEmit` antes de entregar. Build do APK: ver `.github/workflows/release.yml`.
+- Não criar PR sem pedido. O APK nunca vai para loja sem o usuário pedir.

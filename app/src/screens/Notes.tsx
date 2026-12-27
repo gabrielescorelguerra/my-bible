@@ -9,6 +9,7 @@ import { loadChapter, refLabel } from '../data/bible';
 import { FONT, READ_FONTS, hlBg } from '../theme';
 import { Segmented } from '../components/ui';
 import type { Ref } from '../data/bible';
+import { Snake } from '../geg/ui';
 
 export const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -49,6 +50,7 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <Snake height={150} />
       <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, paddingLeft: 20 }}>
         {searching ? (
           <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Buscar nas notas" placeholderTextColor={theme.ink3} style={{ flex: 1, fontFamily: FONT.sans, fontSize: 16, color: theme.ink, height: 44 }} />

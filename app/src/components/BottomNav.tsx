@@ -1,5 +1,6 @@
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, View } from 'react-native';
+import { dur, shift, EASE_OUT } from '../lib/anim';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { Icon, IconName } from './Icon';
@@ -13,8 +14,9 @@ const ITEMS: { id: TabId; label: string; icon: IconName }[] = [
 ];
 
 export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: TabId) => void }) {
-  const { theme, state } = useStore();
+  const { theme, state, style } = useStore();
   const labels = state.settings.navLabels;
+  const onlyActive = style.navLabels === 'ativa';
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.line, paddingBottom: insets.bottom }}>
@@ -24,10 +26,25 @@ export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: Tab
           <Pressable key={it.id} onPress={() => onChange(it.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
             style={{ flex: 1, height: 58, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <Icon name={it.icon} color={on ? theme.accent : theme.ink3} active={on} />
-            {labels && <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink3}>{it.label}</UIText>}
+            {labels && <NavLabel text={it.label} on={on} onlyActive={onlyActive} />}
           </Pressable>
         );
       })}
     </View>
+  );
+}
+
+/** Nome da aba. Nos estilos GEG, só a aba atual mostra o nome (aparece com suavidade). */
+function NavLabel({ text, on, onlyActive }: { text: string; on: boolean; onlyActive: boolean }) {
+  const { theme } = useStore();
+  const v = useRef(new Animated.Value(on || !onlyActive ? 1 : 0)).current;
+  useEffect(() => {
+    if (!onlyActive) { v.setValue(1); return; }
+    Animated.timing(v, { toValue: on ? 1 : 0, duration: dur(on ? 220 : 140), easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [on, onlyActive]);
+  return (
+    <Animated.View style={{ height: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [shift(4), 0] }) }] }}>
+      <UIText size={10.5} weight={on ? 'semi' : 'med'} color={on ? theme.accent : theme.ink3}>{text}</UIText>
+    </Animated.View>
   );
 }

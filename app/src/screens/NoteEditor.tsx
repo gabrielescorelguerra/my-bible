@@ -9,7 +9,7 @@ import { versionById } from '../data/versions';
 import { renderLinked } from '../lib/linked';
 import { noteQuote, fmtDate } from './Notes';
 import { FONT, READ_FONTS } from '../theme';
-import { EASE_OUT } from '../lib/anim';
+import { EASE_OUT, dur } from '../lib/anim';
 
 export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: string; onBack: () => void; onOpenRef: (r: Ref) => void; onOpenPassage: (r: Ref) => void }) {
   const { state, dispatch, theme } = useStore();
@@ -23,7 +23,7 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
   const textRef = useRef(text);
   textRef.current = text;
   const chev = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(chev, { toValue: quoteOpen ? 1 : 0, duration: 200, easing: EASE_OUT, useNativeDriver: true }).start(); }, [quoteOpen]);
+  useEffect(() => { Animated.timing(chev, { toValue: quoteOpen ? 1 : 0, duration: dur(200), easing: EASE_OUT, useNativeDriver: true }).start(); }, [quoteOpen]);
 
   // salva ao sair; nota vazia é descartada
   useEffect(() => () => {

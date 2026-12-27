@@ -10,10 +10,11 @@ import { Comfort } from '../components/Comfort';
 import { loadChapter, refLabel, verseKey, Ref } from '../data/bible';
 import { BOOKS } from '../data/books';
 import { versionById } from '../data/versions';
+import { ReadWave, publishProgress } from '../geg/ui';
 import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
-import { EASE_IN, EASE_OUT, usePresence } from '../lib/anim';
+import { EASE_IN, EASE_OUT, dur, usePresence } from '../lib/anim';
 import { bump, tap } from '../lib/haptics';
 
 interface Props {
@@ -63,8 +64,8 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
     slide.setValue(enterFrom.current * 36);
     fade.setValue(0);
     Animated.parallel([
-      Animated.timing(slide, { toValue: 0, duration: 240, easing: EASE_OUT, useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 1, duration: 200, easing: EASE_OUT, useNativeDriver: true }),
+      Animated.timing(slide, { toValue: 0, duration: dur(240), easing: EASE_OUT, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: dur(200), easing: EASE_OUT, useNativeDriver: true }),
     ]).start();
     enterFrom.current = 0;
   }, [tab.id, tab.book, tab.chapter]);
@@ -106,21 +107,21 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
         if (!go) {
           Animated.parallel([
             Animated.spring(slide, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 22 }),
-            Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }),
+            Animated.timing(fade, { toValue: 1, duration: dur(140), useNativeDriver: true }),
           ]).start();
           return;
         }
         const dir = g.dx < 0 ? 1 : -1; // arrastar para a esquerda = próximo
         Animated.parallel([
-          Animated.timing(slide, { toValue: -dir * 60, duration: 110, easing: EASE_IN, useNativeDriver: true }),
-          Animated.timing(fade, { toValue: 0, duration: 110, useNativeDriver: true }),
+          Animated.timing(slide, { toValue: -dir * 60, duration: dur(110), easing: EASE_IN, useNativeDriver: true }),
+          Animated.timing(fade, { toValue: 0, duration: dur(110), useNativeDriver: true }),
         ]).start(() => { bump(); goRef.current(dir); });
       },
       onPanResponderTerminate: () => {
         swiping.current = false;
         Animated.parallel([
           Animated.spring(slide, { toValue: 0, useNativeDriver: true }),
-          Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }),
+          Animated.timing(fade, { toValue: 1, duration: dur(140), useNativeDriver: true }),
         ]).start();
       },
     }),
@@ -192,8 +193,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, setNavHidden, c
         )}
       </View>
 
+      {!selecting && <ReadWave />}
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
           <View key={i}>
             <Text style={{ fontFamily: rf.regular, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>

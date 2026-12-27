@@ -72,7 +72,8 @@ export const ACCENTS: Record<string, { name: string; light: string; dark: string
   dourado: { name: 'Dourado', light: '#9A7000', dark: '#E5C06A' },
 };
 
-export const FONT = {
+/** Fonte de interface. Os valores mudam com o estilo (Inter no Clássico/Sóbrio, Plus Jakarta Sans no Ritmo/Expressivo). */
+export const FONT: { sans: string; sansMed: string; sansSemi: string; sansBold: string } = {
   sans: 'Inter_400Regular',
   sansMed: 'Inter_500Medium',
   sansSemi: 'Inter_600SemiBold',

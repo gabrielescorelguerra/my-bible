@@ -3,7 +3,7 @@ import { Animated, BackHandler, Keyboard, Modal, PanResponder, Pressable, StyleS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { FONT } from '../theme';
-import { usePresence } from '../lib/anim';
+import { usePresence, dur, EASE_OUT } from '../lib/anim';
 
 /** Texto de interface (sans). */
 export function UIText({ weight = 'regular', size = 15, color, style, ...rest }: TextProps & { weight?: 'regular' | 'med' | 'semi' | 'bold'; size?: number; color?: string }) {
@@ -81,19 +81,35 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible
   );
 }
 
-/** Pilha de rótulos simples: texto selecionado em destaque + sublinhado de acento. */
+/** Escolha entre rótulos. Nos estilos GEG, o sublinhado desliza até a opção escolhida. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
-  const { theme } = useStore();
+  const { theme, style } = useStore();
+  const pos = useRef<Record<string, { x: number; w: number }>>({}).current;
+  const x = useRef(new Animated.Value(0)).current;
+  const w = useRef(new Animated.Value(0)).current;
+  const first = useRef(true);
+  const move = (animate: boolean) => {
+    const p = pos[value as string];
+    if (!p) return;
+    if (!animate || first.current) { x.setValue(p.x); w.setValue(p.w); first.current = false; return; }
+    Animated.parallel([
+      Animated.timing(x, { toValue: p.x, duration: dur(220), easing: EASE_OUT, useNativeDriver: false }),
+      Animated.timing(w, { toValue: p.w, duration: dur(220), easing: EASE_OUT, useNativeDriver: false }),
+    ]).start();
+  };
+  useEffect(() => { move(true); }, [value]);
+  const slide = style.underlineTabs;
   return (
     <View style={{ flexDirection: 'row', gap: 18 }}>
       {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} hitSlop={8}>
+        <Pressable key={o.id} onPress={() => onChange(o.id)} hitSlop={8} onLayout={(e) => { pos[o.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (o.id === value) move(false); }}>
           <UIText size={14} weight={o.id === value ? 'semi' : 'med'} color={o.id === value ? theme.ink : theme.ink3}
-            style={{ paddingBottom: 3, borderBottomWidth: 2, borderBottomColor: o.id === value ? theme.accent : 'transparent' }}>
+            style={{ paddingBottom: 3, borderBottomWidth: 2, borderBottomColor: !slide && o.id === value ? theme.accent : 'transparent' }}>
             {o.label}
           </UIText>
         </Pressable>
       ))}
+      {slide && <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, height: 2, borderRadius: 1, backgroundColor: theme.accent, left: x, width: w }} />}
     </View>
   );
 }

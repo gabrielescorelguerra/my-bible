@@ -3,6 +3,7 @@ import { Animated, BackHandler, PanResponder, StyleSheet, View } from 'react-nat
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import { PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { StoreProvider, useStore } from './src/store';
 import { BottomNav, TabId } from './src/components/BottomNav';
 import { Reader } from './src/screens/Reader';
@@ -11,10 +12,12 @@ import { TabsScreen } from './src/screens/Tabs';
 import { Search } from './src/screens/Search';
 import { NotesScreen } from './src/screens/Notes';
 import { NoteEditor } from './src/screens/NoteEditor';
+import { GegBridge } from './src/geg/ui';
+import { UndoToast } from './src/components/UndoToast';
 import { Listener } from './src/components/Listener';
 import { SettingsScreen } from './src/screens/Settings';
 import { Ref } from './src/data/bible';
-import { EASE_IN, EASE_OUT } from './src/lib/anim';
+import { EASE_IN, EASE_OUT, dur, enter, shift } from './src/lib/anim';
 import { bump, tap } from './src/lib/haptics';
 
 type Route =
@@ -41,7 +44,7 @@ function Shell() {
   const navAnim = useRef(new Animated.Value(navH)).current;
   const navHidden = selecting || layers.length > 0;
   useEffect(() => {
-    Animated.timing(navAnim, { toValue: navHidden ? 0 : navH, duration: 200, easing: EASE_OUT, useNativeDriver: false }).start();
+    Animated.timing(navAnim, { toValue: navHidden ? 0 : navH, duration: dur(200), easing: EASE_OUT, useNativeDriver: false }).start();
   }, [navHidden, navH]);
 
   const changeTab = useCallback((next: TabId) => {
@@ -49,8 +52,8 @@ function Shell() {
     tap();
     setVisited((v) => ({ ...v, [next]: true }));
     Animated.parallel([
-      Animated.timing(tabAnim[tab], { toValue: 0, duration: 130, easing: EASE_IN, useNativeDriver: true }),
-      Animated.timing(tabAnim[next], { toValue: 1, duration: 230, easing: EASE_OUT, useNativeDriver: true }),
+      Animated.timing(tabAnim[tab], { toValue: 0, duration: dur(130), easing: EASE_IN, useNativeDriver: true }),
+      Animated.timing(tabAnim[next], { toValue: 1, duration: dur(230), easing: EASE_OUT, useNativeDriver: true }),
     ]).start();
     setTab(next);
   }, [tab]);
@@ -58,7 +61,7 @@ function Shell() {
   const push = useCallback((route: Route) => {
     const anim = new Animated.Value(0);
     setLayers((l) => [...l, { key: newId(), route, anim, closing: false }]);
-    Animated.timing(anim, { toValue: 1, duration: 280, easing: EASE_OUT, useNativeDriver: true }).start();
+    enter(anim, 280).start();
   }, []);
 
   const pop = useCallback(() => {
@@ -68,7 +71,7 @@ function Shell() {
     if (i < 0) return;
     const L = cur[i];
     setLayers((l) => l.map((x) => (x.key === L.key ? { ...x, closing: true } : x)));
-    Animated.timing(L.anim, { toValue: 0, duration: 210, easing: EASE_IN, useNativeDriver: true }).start(() => {
+    Animated.timing(L.anim, { toValue: 0, duration: dur(210), easing: EASE_IN, useNativeDriver: true }).start(() => {
       setLayers((l) => l.filter((x) => x.key !== L.key));
     });
   }, []);
@@ -135,7 +138,7 @@ function Shell() {
           {TAB_IDS.map(renderTab)}
         </Animated.View>
         {layers.map((l) => (
-          <Animated.View key={l.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: l.anim, transform: [{ translateX: l.anim.interpolate({ inputRange: [0, 1], outputRange: [44, 0] }) }] }]}>
+          <Animated.View key={l.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: l.anim, transform: [{ translateX: l.anim.interpolate({ inputRange: [0, 1], outputRange: [shift(44), 0] }) }] }]}>
             {l.route.name === 'compare' && <Compare book={l.route.book} chapter={l.route.chapter} verse={l.route.verse} onBack={pop} />}
             {l.route.name === 'tabs' && <TabsScreen onClose={pop} />}
             {l.route.name === 'search' && <Search onBack={pop} onPick={(r) => goRef(r)} />}
@@ -144,6 +147,7 @@ function Shell() {
           </Animated.View>
         ))}
         <Listener onOpen={(r) => goRef(r, true)} />
+        <UndoToast />
       </View>
       <Animated.View style={{ height: navAnim, overflow: 'hidden' }}>
         <BottomNav value={tab} onChange={changeTab} />
@@ -165,6 +169,7 @@ export default function App() {
     SourceSerif4_600SemiBold: require('./assets/fonts/SourceSerif4_600SemiBold.ttf'),
     Newsreader_400Regular: require('./assets/fonts/Newsreader_400Regular.ttf'),
     Newsreader_600SemiBold: require('./assets/fonts/Newsreader_600SemiBold.ttf'),
+    PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold,
     Lora_400Regular: require('./assets/fonts/Lora_400Regular.ttf'),
     Lora_600SemiBold: require('./assets/fonts/Lora_600SemiBold.ttf'),
     Merriweather_400Regular: require('./assets/fonts/Merriweather_400Regular.ttf'),
@@ -188,5 +193,5 @@ export default function App() {
 function Gate({ fonts }: { fonts: boolean }) {
   const { state, theme } = useStore();
   if (!fonts || !state.ready) return <View style={{ flex: 1, backgroundColor: theme.bg }} />;
-  return <Shell />;
+  return <GegBridge><Shell /></GegBridge>;
 }

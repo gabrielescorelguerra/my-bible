@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.18",
+    "@geg-labs/core": "https://github.com/geg-labs/geg-design/releases/download/v1.0.0/geg-labs-core-1.0.0.tgz",
+    "@geg-labs/native": "https://github.com/geg-labs/geg-design/releases/download/v1.0.0/geg-labs-native-1.0.0.tgz",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "expo": "~58.1.1",
     "expo-clipboard": "~58.0.4",

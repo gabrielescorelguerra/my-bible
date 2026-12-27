@@ -1,6 +1,9 @@
-import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { THEMES, Theme, ACCENTS, RADII } from './theme';
+import { AccessibilityInfo } from 'react-native';
+import { THEMES, Theme, ACCENTS, RADII, FONT } from './theme';
+import { STYLES, StyleInfo, temaGeg, GegResult } from './geg/estilos';
+import { setMotion } from './lib/anim';
 import { Appearance, DEFAULT_APPEARANCE, Preset, pickAppearance } from './presets';
 import { BOOKS } from './data/books';
 import { setHapticsEnabled } from './lib/haptics';
@@ -27,6 +30,7 @@ export interface State {
   comments: Record<string, string>;
   notes: Note[];
   presets: Preset[]; // presets do usuário
+  undo: { label: string; prev: Partial<State> } | null; // última mudança desfazível (não é salva)
   hlPalette: HlColor[]; // cores de grifo (índice = valor em highlights), com nome/categoria
 }
 
@@ -44,6 +48,7 @@ const initial = (): State => {
     notes: [],
     presets: [],
     hlPalette: DEFAULT_HL,
+    undo: null,
   };
 };
 
@@ -64,9 +69,24 @@ type Action =
   | { type: 'noteDelete'; id: string }
   | { type: 'applyAppearance'; appearance: Appearance }
   | { type: 'savePreset'; id: string; name: string }
-  | { type: 'deletePreset'; id: string };
+  | { type: 'deletePreset'; id: string }
+  | { type: 'undo' }
+  | { type: 'undoClear' };
 
 function reducer(s: State, a: Action): State {
+  if (a.type === 'undo') return s.undo ? { ...s, ...s.undo.prev, undo: null } : s;
+  if (a.type === 'undoClear') return s.undo ? { ...s, undo: null } : s;
+  const n = base(s, a);
+  if (n === s) return s;
+  // o que muda na hora ganha um aviso com "Desfazer" (estilo GEG)
+  if (a.type === 'highlight' && a.keys.some((k) => s.highlights[k] !== undefined)) return { ...n, undo: { label: a.color === null ? 'Grifo removido' : 'Grifo alterado', prev: { highlights: s.highlights } } };
+  if (a.type === 'noteDelete') return { ...n, undo: { label: 'Nota excluída', prev: { notes: s.notes } } };
+  if (a.type === 'closeTab') return { ...n, undo: { label: 'Aba fechada', prev: { tabs: s.tabs, active: s.active } } };
+  if (a.type === 'hlRemove') return { ...n, undo: { label: 'Cor removida', prev: { hlPalette: s.hlPalette, highlights: s.highlights } } };
+  return n;
+}
+
+function base(s: State, a: Action): State {
   switch (a.type) {
     case 'hydrate': {
       const m = { ...s, ...a.state, ready: true, settings: { ...s.settings, ...(a.state.settings ?? {}) } };
@@ -126,11 +146,13 @@ function reducer(s: State, a: Action): State {
       return { ...s, presets: s.presets.filter((x) => x.id !== a.id) };
     case 'noteDelete':
       return { ...s, notes: s.notes.filter((n) => n.id !== a.id) };
+    default:
+      return s;
   }
 }
 
 const KEY = 'my-bible/state/v1';
-type Ctx = { state: State; dispatch: React.Dispatch<Action>; theme: Theme; tab: TabState; newId: () => string };
+type Ctx = { state: State; dispatch: React.Dispatch<Action>; theme: Theme; tab: TabState; newId: () => string; style: StyleInfo; geg: GegResult | null };
 const StoreCtx = createContext<Ctx>(null as unknown as Ctx);
 export const useStore = () => useContext(StoreCtx);
 
@@ -153,19 +175,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!state.ready) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const { ready, ...rest } = state;
+      const { ready, undo, ...rest } = state;
       AsyncStorage.setItem(KEY, JSON.stringify(rest)).catch(() => {});
     }, 400);
   }, [state]);
 
   useEffect(() => { setHapticsEnabled(state.settings.haptics !== false); }, [state.settings.haptics]);
 
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduced);
+    return () => sub?.remove?.();
+  }, []);
+
   const value = useMemo<Ctx>(() => {
     const tab = state.tabs.find((t) => t.id === state.active) ?? state.tabs[0];
     const base = THEMES[state.settings.theme] ?? THEMES.claro;
+    const style = STYLES[state.settings.style] ?? STYLES.classico;
     const ac = ACCENTS[state.settings.accent];
-    const theme: Theme = { ...base, accent: /^#[0-9a-f]{6}$/i.test(state.settings.accent) ? state.settings.accent : ac ? (base.dark ? ac.dark : ac.light) : base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
-    return { state, dispatch, theme, tab, newId: uid };
-  }, [state]);
+    const hex = /^#[0-9a-f]{6}$/i.test(state.settings.accent);
+    const marca = hex ? state.settings.accent : ac ? (base.dark ? ac.dark : ac.light) : undefined;
+    const geg = temaGeg(style.id, base.dark, marca, reduced, base);
+    const theme: Theme = geg ? geg.theme : { ...base, accent: marca ?? base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
+    // movimento e fonte de interface seguem o estilo (módulos lidos pelos componentes)
+    setMotion({ k: geg?.motion.k ?? 1, shift: geg?.motion.shift ?? 1, spring: geg?.motion.spring ?? false, reduced });
+    const ui = style.uiFont === 'jakarta' ? ['PlusJakartaSans_500Medium', 'PlusJakartaSans_600SemiBold', 'PlusJakartaSans_700Bold', 'PlusJakartaSans_800ExtraBold'] : ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold'];
+    [FONT.sans, FONT.sansMed, FONT.sansSemi, FONT.sansBold] = ui;
+    return { state, dispatch, theme, tab, newId: uid, style, geg };
+  }, [state, reduced]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
