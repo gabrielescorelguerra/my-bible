@@ -1,19 +1,20 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, ScrollViewInstance, Switch, Text, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { UIText, Hairline, Segmented, Sheet } from '../components/ui';
+import { IconButton, UIText, Hairline, Segmented, Sheet } from '../components/ui';
 import { VersionSheet } from '../components/Sheets';
-import { Icon } from '../components/Icon';
+import { Icon, IconName } from '../components/Icon';
+import { BookGroups, GROUP_MODES } from '../components/BookGroups';
 import { versionById } from '../data/versions';
 import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId, hlBg } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
-import { MOTION } from '../lib/anim';
+import { shift, usePresence } from '../lib/anim';
 import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
 import { Snake } from '../geg/ui';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
-import { BookCell, BookColor, BookStyle, CELL_WIDTH } from '../components/BookCell';
+import { BookColor, BookStyle } from '../components/BookCell';
 
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
 
@@ -31,14 +32,9 @@ function Row({ title, hint, children, stack = false }: { title: string; hint?: s
   );
 }
 
-const Secs = React.createContext<(t: string, y: number) => void>(() => {});
-/** Partes de Ajustes que aparecem no índice preso ao topo. */
-const INDEX: [string, string][] = [['Estilo da interface', 'Estilo'], ['Aparência', 'Cores'], ['Leitura', 'Leitura'], ['Interface', 'Tela'], ['Seletor de livros', 'Livros'], ['Grifos', 'Grifos'], ['Detecção de fala', 'Fala'], ['Bíblia', 'Versão']];
-
 function Section({ title }: { title: string }) {
   const { theme } = useStore();
-  const reg = React.useContext(Secs);
-  return <UIText onLayout={(e) => reg(title, e.nativeEvent.layout.y)} size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 }}>{title}</UIText>;
+  return <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 }}>{title}</UIText>;
 }
 
 /** Prévia ao vivo: mostra como o texto fica com as escolhas atuais. */
@@ -112,7 +108,13 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   );
 }
 
-export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
+type PageId = 'estilo' | 'cores' | 'texto' | 'versiculos' | 'livros' | 'grifos' | 'fala' | 'app';
+const TITLES: Record<PageId, string> = { estilo: 'Estilo e presets', cores: 'Cores', texto: 'Texto', versiculos: 'Versículos', livros: 'Seletor de livros', grifos: 'Grifos', fala: 'Ouvir versículos', app: 'Celular e sobre' };
+/** Páginas em que a prévia do texto ajuda a decidir. */
+const WITH_PREVIEW: PageId[] = ['estilo', 'cores', 'texto', 'versiculos', 'grifos'];
+
+/** Ajustes: uma lista curta de assuntos, cada um com o valor atual; tocar abre a página do assunto. */
+export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; backRef: React.MutableRefObject<(() => boolean) | null> }) {
   const { state, dispatch, theme, newId } = useStore();
   const insets = useSafeAreaInsets();
   const s = state.settings;
@@ -125,21 +127,6 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
   const [name, setName] = useState('');
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
 
-  // índice: guarda onde cada parte começa, pula até ela e marca a atual
-  const main = useRef<ScrollViewInstance>(null), idx = useRef<ScrollViewInstance>(null);
-  const ys = useRef<Record<string, number>>({}), headH = useRef(180);
-  const [sec, setSec] = useState(0);
-  const reg = useCallback((t: string, y: number) => { ys.current[t] = y; }, []);
-  const jump = (t: string) => main.current?.scrollTo({ y: Math.max(0, (ys.current[t] ?? 0) - headH.current + 8), animated: !MOTION.reduced });
-  const go = (t: string, i: number) => { lock.current = true; setSec(i); jump(t); setTimeout(() => { lock.current = false; }, 900); };
-  const lock = useRef(false); // depois de tocar no índice, a parte tocada fica marcada até a pessoa rolar
-  const mark = (y: number) => {
-    if (lock.current) return;
-    let k = 0;
-    INDEX.forEach(([t], i) => { if ((ys.current[t] ?? Infinity) <= y + headH.current + 60) k = i; });
-    if (k !== sec) { setSec(k); idx.current?.scrollTo({ x: Math.max(0, k * 62 - 120), animated: true }); }
-  };
-
   const current = pickAppearance(s);
   const allPresets: Preset[] = [...BUILTIN_PRESETS, ...state.presets];
   const matched = allPresets.find((p) => sameAppearance(p.appearance, current));
@@ -149,24 +136,78 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
 
   const reset = () => dispatch({ type: 'applyAppearance', appearance: DEFAULT_APPEARANCE }); // dá para desfazer no aviso
 
+
+  // página aberta; a última fica guardada para a animação de saída
+  const [page, setPage] = useState<PageId | null>(null);
+  const shown = useRef<PageId>('estilo');
+  if (page) shown.current = page;
+  const pg = usePresence(page !== null, 260, 190);
+  backRef.current = page ? () => { setPage(null); return true; } : null;
+  const P = shown.current;
+
+  const joined = (a: (string | false)[]) => a.filter(Boolean).join(' · ');
+  type Item = { icon: IconName; title: string; value: string; go: () => void };
+  const open = (id: PageId, icon: IconName, value: string): Item => ({ icon, title: TITLES[id], value, go: () => setPage(id) });
+  const sections: { title: string; items: Item[] }[] = [
+    { title: 'Aparência', items: [
+      open('estilo', 'style', joined([STYLES[s.style].name, matched ? `preset ${matched.name}` : 'personalizado'])),
+      open('cores', 'palette', joined([THEMES[s.theme].name, s.accent === 'tema' ? 'cor do tema' : ACCENTS[s.accent]?.name ?? 'cor própria'])),
+    ] },
+    { title: 'Leitura', items: [
+      open('texto', 'type', joined([READ_FONTS[s.readFont].name, `tamanho ${s.fontSize}`])),
+      open('versiculos', 'verse', joined([s.verseLayout === 'linhas' ? 'Um por linha' : 'Texto corrido', { pontilhado: 'pontilhado', sublinhado: 'sublinhado', fundo: 'fundo' }[s.verseMark] + ' ao tocar'])),
+      open('grifos', 'mark', state.hlPalette.map((c) => c.name).filter(Boolean).join(', ')),
+      { icon: 'book', title: 'Versão da Bíblia', value: versionById(s.version).name, go: () => setPickVersion(true) },
+    ] },
+    { title: 'Navegação', items: [
+      { icon: 'layout', title: 'Organizar tela', value: 'Tirar, colocar e mudar botões de lugar', go: onLayout },
+      open('livros', 'shelf', joined([GROUP_MODES.find((g) => g.id === s.bookGroups)!.label, { colunas: 'colunas', lista: 'lista', grade: 'grade', blocos: 'blocos' }[s.bookStyle]])),
+    ] },
+    { title: 'Mais', items: [
+      open('fala', 'mic', s.listen ? 'Ligado' : 'Desligado'),
+      open('app', 'phone', joined([s.keepAwake ? 'Tela sempre acesa' : 'Tela apaga sozinha', s.haptics ? 'com vibração' : 'sem vibração'])),
+    ] },
+  ];
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Snake height={insets.top + 96} />
-      <Secs.Provider value={reg}>
-      <ScrollView ref={main} scrollEventThrottle={64} onScrollBeginDrag={() => { lock.current = false; }} onScroll={(e) => mark(e.nativeEvent.contentOffset.y)} stickyHeaderIndices={[1]} style={{ marginTop: insets.top }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-        <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 6, letterSpacing: -0.6 }}>Ajustes</UIText>
-        <View onLayout={(e) => { headH.current = e.nativeEvent.layout.height; }} style={{ backgroundColor: theme.bg }}>
-          <Preview />
-          <ScrollView ref={idx} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 18 }}>
-            {INDEX.map(([t, label], i) => (
-              <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Ir para ${label}`} onPress={() => go(t, i)} style={{ minHeight: 40, justifyContent: 'center' }}>
-                <UIText size={13} weight={sec === i ? 'semi' : 'med'} color={sec === i ? theme.accent : theme.ink3}>{label}</UIText>
-              </Pressable>
+      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingTop: 8, letterSpacing: -0.6 }}>Ajustes</UIText>
+        {sections.map((g) => (
+          <View key={g.title}>
+            <Section title={g.title} />
+            {g.items.map((it, i) => (
+              <View key={it.title}>
+                {i > 0 && <Hairline style={{ marginLeft: 60, marginRight: 20 }} />}
+                <Pressable onPress={it.go} accessibilityRole="button" accessibilityLabel={it.title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, minHeight: 62, opacity: pressed ? 0.6 : 1 })}>
+                  <Icon name={it.icon} size={24} color={theme.accent} />
+                  <View style={{ flex: 1 }}>
+                    <UIText size={16} weight="med">{it.title}</UIText>
+                    <UIText size={12.5} color={theme.ink3} numberOfLines={1} style={{ marginTop: 1 }}>{it.value}</UIText>
+                  </View>
+                  <Icon name="chevR" size={18} color={theme.ink3} />
+                </Pressable>
+              </View>
             ))}
-          </ScrollView>
-          <Hairline />
-        </View>
+          </View>
+        ))}
+      </ScrollView>
 
+      {pg.mounted && (
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: pg.v, transform: [{ translateX: pg.v.interpolate({ inputRange: [0, 1], outputRange: [shift(44), 0] }) }] }]}>
+        <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20 }}>
+          <IconButton label="Voltar aos ajustes" onPress={() => setPage(null)}><Icon name="back" color={theme.ink} /></IconButton>
+          <UIText size={17} weight="semi" style={{ marginLeft: 4 }}>{TITLES[P]}</UIText>
+        </View>
+        {WITH_PREVIEW.includes(P) && <Preview />}
+        {P === 'livros' && (
+        <View style={{ marginHorizontal: 20, marginTop: 8, borderRadius: Math.min(theme.r.md, 14), borderWidth: 1, borderColor: theme.line, paddingBottom: 12, overflow: 'hidden' }}>
+          <BookGroups sample current={s.bookGroups === 'testamento' ? 0 : 27} />
+        </View>
+        )}
+        <ScrollView key={P} contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {P === 'estilo' && (<>
         <Section title="Estilo da interface" />
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10, lineHeight: 17 }}>
           O Clássico é o visual original. Os outros usam o design system GEG Labs: cor, tipografia, forma e movimento próprios.
@@ -199,7 +240,6 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
             );
           })}
         </ScrollView>
-
         <Section title="Presets" />
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
           Combinações prontas de tema, fonte e espaçamento. Agora: <UIText size={12} weight="semi" color={theme.ink2}>{matched ? matched.name : 'Personalizado'}</UIText>
@@ -241,8 +281,8 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
             <Hairline />
           </View>
         )}
-
-        <Section title="Aparência" />
+        </>)}
+        {P === 'cores' && (<>
         <Row title="Tema" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
             {(Object.keys(THEMES) as ThemeId[]).filter((id) => s.style === 'classico' || id === 'claro' || id === 'escuro').map((id) => {
@@ -288,8 +328,9 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
           <Segmented<CornersId> value={s.corners} onChange={(v) => set({ corners: v })} options={[{ id: 'reto', label: 'Retos' }, { id: 'suave', label: 'Suaves' }, { id: 'redondo', label: 'Redondos' }]} />
         </Row>
         </>)}
-
-        <Section title="Leitura" />
+        </>)}
+        {P === 'texto' && (<>
+        <Section title="Letra" />
         <Row title="Tamanho do texto">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable onPress={() => set({ fontSize: Math.max(14, s.fontSize - 1) })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Pressable>
@@ -310,9 +351,7 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
         </Pressable>
         <Hairline />
         <Row title="Peso do texto"><Segmented value={s.weight} onChange={(v) => set({ weight: v })} options={[{ id: 'normal', label: 'Normal' }, { id: 'forte', label: 'Mais forte' }]} /></Row>
-        <Hairline />
-        <Row title="Versículos" hint="Texto corrido (como livro) ou um versículo por linha"><Segmented value={s.verseLayout} onChange={(v) => set({ verseLayout: v })} options={[{ id: 'paragrafo', label: 'Corrido' }, { id: 'linhas', label: 'Por linha' }]} /></Row>
-        <Hairline />
+        <Section title="Espaço" />
         <Row title="Espaço entre linhas">
           <Segmented<LineHeightId> value={s.lineHeight} onChange={(v) => set({ lineHeight: v })} options={[{ id: 'justo', label: 'Justo' }, { id: 'normal', label: 'Normal' }, { id: 'amplo', label: 'Amplo' }]} />
         </Row>
@@ -324,33 +363,34 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
         <Row title="Alinhamento">
           <Segmented value={s.align} onChange={(v) => set({ align: v })} options={[{ id: 'esquerda', label: 'Esquerda' }, { id: 'justificado', label: 'Justificado' }]} />
         </Row>
+        </>)}
+        {P === 'versiculos' && (<>
+        <Row title="Versículos" hint="Texto corrido (como livro) ou um versículo por linha"><Segmented value={s.verseLayout} onChange={(v) => set({ verseLayout: v })} options={[{ id: 'paragrafo', label: 'Corrido' }, { id: 'linhas', label: 'Por linha' }]} /></Row>
         <Hairline />
         <Row title="Números dos versículos" stack>
           <Segmented value={s.verseNums} onChange={(v) => set({ verseNums: v })} options={[{ id: 'sobrescrito', label: 'Elevados' }, { id: 'alinhado', label: 'Na linha' }, { id: 'ocultos', label: 'Ocultos' }]} />
         </Row>
 
-        <Section title="Interface" />
-        <Pressable onPress={onLayout} accessibilityLabel="Organizar tela" style={({ pressed }) => ({ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}>
-          <View style={{ flex: 1 }}>
-            <UIText size={15}>Organizar tela</UIText>
-            <UIText size={12} color={theme.ink3} style={{ marginTop: 2, lineHeight: 17 }}>Edite a própria tela: toque numa peça para tirar, arraste para mudar de lugar</UIText>
-          </View>
-          <Icon name="chevR" size={18} color={theme.ink3} />
-        </Pressable>
         <Hairline />
         <Row title="Ao tocar num versículo" hint="Como ele aparece marcado" stack>
           <Segmented value={s.verseMark} onChange={(v) => set({ verseMark: v })} options={[{ id: 'pontilhado', label: 'Pontilhado' }, { id: 'sublinhado', label: 'Sublinhado' }, { id: 'fundo', label: 'Fundo' }]} />
         </Row>
-        <Hairline />
-        <Row title="Tela sempre acesa" hint="Não apaga enquanto o app está aberto (útil para pregar)">{sw(s.keepAwake, (v) => set({ keepAwake: v }))}</Row>
-        <Hairline />
-        <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
-
-        <Section title="Seletor de livros" />
-        <Row title="Agrupar por" hint="Divisão (Pentateuco, Profetas…) ou testamento">
-          <Segmented value={s.bookGroups} onChange={(v) => set({ bookGroups: v })} options={[{ id: 'divisao', label: 'Divisão' }, { id: 'testamento', label: 'Testamento' }]} />
+        </>)}
+        {P === 'livros' && (<>
+        <Section title="Grupos" />
+        <Row title="Agrupar por" stack>
+          <View style={{ alignItems: 'flex-start' }}><Segmented value={s.bookGroups} onChange={(v) => set({ bookGroups: v })} options={GROUP_MODES} /></View>
         </Row>
-        <Hairline />
+        {s.bookGroups !== 'az' && (
+          <Row title="Separação entre os grupos" stack>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {([['titulo', 'Só o título'], ['linha', 'Linha'], ['faixa', 'Faixa'], ['quadro', 'Quadro'], ['abre', 'Abre e fecha']] as [typeof s.bookSep, string][]).map(([id, label]) => (
+                <Chip key={id} on={s.bookSep === id} label={label} onPress={() => set({ bookSep: id })} />
+              ))}
+            </View>
+          </Row>
+        )}
+        <Section title="Livros" />
         <Row title="Jeito de listar" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {([['colunas', 'Colunas'], ['lista', 'Lista'], ['grade', 'Grade'], ['blocos', 'Blocos']] as [BookStyle, string][]).map(([id, label]) => (
@@ -366,13 +406,10 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
             ))}
           </View>
         </Row>
-        <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', borderRadius: theme.r.md, borderWidth: 1, borderColor: theme.line, padding: 8 }}>
-            {[0, 1, 39, 43, 44, 65].map((i) => <BookCell key={i} idx={i} style={s.bookStyle} color={s.bookColor} colors={s.groupColors} />)}
-          </View>
-        </View>
-
-        <Section title="Grifos" />
+        <Section title="Ao escolher" />
+        <Row title="Escolher o versículo" hint="Depois do capítulo, toque num versículo e ele abre no centro da tela">{sw(s.versePick, (v) => set({ versePick: v }))}</Row>
+        </>)}
+        {P === 'grifos' && (<>
         <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
         <Hairline />
         <Row title="Intensidade dos grifos" stack>
@@ -405,7 +442,8 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
           </Pressable>
         )}
 
-        <Section title="Detecção de fala" />
+        </>)}
+        {P === 'fala' && (<>
         <Row title="Ouvir e abrir versículos" hint={Platform.OS === 'android' ? 'Usa o microfone com o app aberto. Entende “João 3:16”, “capítulo 3 no versículo 16”, “versículo 16 de João 3” e até só “versículo 5” (no capítulo aberto).' : 'Disponível apenas no app Android.'}>
           {sw(s.listen && Platform.OS === 'android', (v) => set({ listen: v }))}
         </Row>
@@ -417,18 +455,20 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
           Dica: o aviso “Ouvindo” mostra o volume captado. Se as barras quase não mexem, aproxime o celular de quem fala ou da caixa de som.
         </UIText>
 
-        <Section title="Bíblia" />
-        <Pressable onPress={() => setPickVersion(true)} style={{ paddingHorizontal: 20, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <UIText size={15}>Versão padrão</UIText>
-          <UIText weight="semi" color={theme.accent}>{versionById(s.version).name}</UIText>
-        </Pressable>
+        </>)}
+        {P === 'app' && (<>
+        <Row title="Tela sempre acesa" hint="Não apaga enquanto o app está aberto (útil para pregar)">{sw(s.keepAwake, (v) => set({ keepAwake: v }))}</Row>
+        <Hairline />
+        <Row title="Vibração suave" hint="Ao selecionar versículos e trocar de capítulo">{sw(s.haptics, (v) => set({ haptics: v }))}</Row>
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.8.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.9.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
-      </ScrollView>
-      </Secs.Provider>
+        </>)}
+        </ScrollView>
+      </Animated.View>
+      )}
 
       <FontSheet visible={fontOpen} onClose={() => setFontOpen(false)} />
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />

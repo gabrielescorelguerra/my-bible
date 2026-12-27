@@ -41,6 +41,7 @@ function Shell() {
   const [layers, setLayers] = useState<Layer[]>([]);
   const layersRef = useRef<Layer[]>([]);
   layersRef.current = layers;
+  const settingsBack = useRef<(() => boolean) | null>(null);
   const [selecting, setSelecting] = useState(false);
   useEffect(() => { if (state.settings.keepAwake) activateKeepAwakeAsync('leitura').catch(() => {}); else deactivateKeepAwake('leitura').catch(() => {}); return () => { deactivateKeepAwake('leitura').catch(() => {}); }; }, [state.settings.keepAwake]);
 
@@ -53,7 +54,7 @@ function Shell() {
   }, [navHidden, navH]);
 
   const changeTab = useCallback((next: TabId) => {
-    if (next === tab) return;
+    if (next === tab) { if (next === 'ajustes') settingsBack.current?.(); return; } // tocar de novo volta à lista de ajustes
     tap();
     setVisited((v) => ({ ...v, [next]: true }));
     Animated.parallel([
@@ -84,6 +85,7 @@ function Shell() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (layersRef.current.some((l) => !l.closing)) { pop(); return true; }
+      if (tab === 'ajustes' && settingsBack.current?.()) return true;
       if (tab !== 'ler') { changeTab('ler'); return true; }
       return false;
     });
@@ -131,7 +133,7 @@ function Shell() {
             onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} onLayout={() => push({ name: 'layout' })} setNavHidden={setSelecting} />
         )}
         {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} onGo={(r) => goRef(r)} />}
-        {id === 'ajustes' && <SettingsScreen onLayout={() => push({ name: 'layout' })} />}
+        {id === 'ajustes' && <SettingsScreen backRef={settingsBack} onLayout={() => push({ name: 'layout' })} />}
       </Animated.View>
     );
   };

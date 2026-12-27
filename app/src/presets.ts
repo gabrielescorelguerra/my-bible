@@ -19,7 +19,8 @@ export interface Appearance {
   showTabs: boolean;
   showAa: boolean;
   groupColors: boolean; // cores nas divisões dos livros
-  bookGroups: 'testamento' | 'divisao'; // como os livros são agrupados no seletor
+  bookGroups: 'divisao' | 'testamento' | 'ambos' | 'az'; // como os livros são agrupados no seletor
+  bookSep: 'titulo' | 'linha' | 'faixa' | 'quadro' | 'abre'; // como um grupo se separa do outro
   navMode: 'todos' | 'ativo'; // rótulos da barra inferior: em todas as abas ou só na atual
   progress: 'auto' | 'onda' | 'linha' | 'nenhuma'; // barra de progresso de leitura (auto = a do estilo)
   progressPos: 'topo' | 'rodape';
@@ -32,13 +33,13 @@ export interface Appearance {
 }
 
 export const APPEARANCE_KEYS: (keyof Appearance)[] = [
-  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors', 'navMode', 'progress', 'progressPos', 'bookStyle', 'bookColor', 'verseMark', 'verseLayout', 'weight', 'hlStrength',
+  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors', 'navMode', 'progress', 'progressPos', 'bookStyle', 'bookColor', 'bookSep', 'verseMark', 'verseLayout', 'weight', 'hlStrength',
 ];
 
 export const DEFAULT_APPEARANCE: Appearance = {
   style: 'classico', theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
   margins: 'normal', align: 'esquerda', verseNums: 'sobrescrito', navLabels: true, showSearch: true, showTabs: true, showAa: true, bookGroups: 'divisao',
-  navMode: 'todos', progress: 'auto', progressPos: 'topo', bookStyle: 'colunas', bookColor: 'barra', verseMark: 'pontilhado', verseLayout: 'paragrafo', weight: 'normal', hlStrength: 'normal',
+  navMode: 'todos', progress: 'auto', progressPos: 'topo', bookStyle: 'colunas', bookColor: 'barra', bookSep: 'titulo', verseMark: 'pontilhado', verseLayout: 'paragrafo', weight: 'normal', hlStrength: 'normal',
 };
 
 export interface Preset { id: string; name: string; hint: string; appearance: Appearance; builtin?: boolean }

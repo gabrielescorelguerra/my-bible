@@ -17,6 +17,7 @@ export interface Settings extends Appearance {
   quickHighlight: boolean; // cores de grifo direto na seleção
   listenSens: 0 | 1 | 2; // sensibilidade da fala: normal, alta, máxima
   keepAwake: boolean; // tela acesa durante a leitura
+  versePick: boolean; // depois do capítulo, o seletor pergunta o versículo
   layout: LayoutCfg; // ordem e visibilidade das peças da tela
 }
 export interface HlColor { color: string; name: string }
@@ -45,7 +46,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, listenSens: 1, keepAwake: false, layout: DEFAULT_LAYOUT },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, listenSens: 1, keepAwake: false, versePick: true, layout: DEFAULT_LAYOUT },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},

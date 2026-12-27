@@ -28,7 +28,7 @@ export function Hairline({ style }: { style?: ViewStyle }) {
 }
 
 /** Sheet inferior: entra deslizando, fecha tocando fora ou arrastando a alça para baixo. */
-export function Sheet({ visible, onClose, children, maxHeight = 0.8, fill = false }: { visible: boolean; onClose: () => void; children: React.ReactNode; maxHeight?: number; fill?: boolean /* altura fixa: não encolhe quando o conteúdo muda */ }) {
+export function Sheet({ visible, onClose, children, maxHeight = 0.8, fill = false, onBack }: { visible: boolean; onClose: () => void; onBack?: () => void /* botão voltar do Android: um passo atrás em vez de fechar */; children: React.ReactNode; maxHeight?: number; fill?: boolean /* altura fixa: não encolhe quando o conteúdo muda */ }) {
   const { theme } = useStore();
   const insets = useSafeAreaInsets();
   const { mounted, v } = usePresence(visible, 260, 190);
@@ -61,7 +61,7 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8, fill = fals
   const H = Dimensions.get('window').height;
   const dragFade = drag.interpolate({ inputRange: [0, 300], outputRange: [1, 0.4], extrapolate: 'clamp' });
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal transparent visible animationType="none" onRequestClose={onBack ?? onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim, opacity: Animated.multiply(v, dragFade) }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
       </Animated.View>

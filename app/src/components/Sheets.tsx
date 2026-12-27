@@ -1,35 +1,51 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { Sheet, UIText, Hairline, IconButton } from './ui';
+import { Sheet, UIText, Hairline, IconButton, Segmented } from './ui';
 import { Icon } from './Icon';
 import { useStore } from '../store';
-import { BOOKS, DIVISION_COLORS, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
-import { parseRef, refLabel } from '../data/bible';
+import { BOOKS } from '../data/books';
+import { loadChapter, parseRef, refLabel } from '../data/bible';
 import { VERSIONS } from '../data/versions';
 import { READ_FONTS, FONT } from '../theme';
 import { BookCell } from './BookCell';
+import { BookGroups, GROUP_MODES } from './BookGroups';
 
-/** Seletor de passagem: filtro por nome, livros agrupados (por testamento ou por divisão) e grade de capítulos. */
+/** Seletor de passagem em passos: livro, capítulo e (se ligado em Ajustes) versículo, que abre já centralizado. */
 export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visible: boolean; onClose: () => void; book: number; chapter: number; onPick: (b: number, c: number, v?: number) => void }) {
-  const { theme, state, dispatch } = useStore();
+  const { theme, state, dispatch, tab } = useStore();
   const [picked, setPicked] = useState<number | null>(null);
+  const [ch, setCh] = useState<number | null>(null);
   const [q, setQ] = useState('');
-  useEffect(() => { if (visible) { setPicked(null); setQ(''); } }, [visible]);
-  const mode = state.settings.bookGroups;
-  const groups = mode === 'divisao' ? GROUPS_DIVISION : GROUPS_TESTAMENT;
+  useEffect(() => { if (visible) { setPicked(null); setCh(null); setQ(''); } }, [visible]);
+  const s = state.settings;
   const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const term = norm(q.trim());
   const direct = /\d/.test(q) && !/^\s*\d\s*[A-Za-zÀ-ÿ]*\s*$/.test(q) ? parseRef(q) : null; // "rom 8 28" abre direto
   const matches = term ? BOOKS.map((b, i) => ({ b, i })).filter(({ b }) => norm(b.name).includes(term) || norm(b.abbr).includes(term)) : [];
 
-  const colorsOn = state.settings.groupColors;
-  const divColor = (b: number) => { const c = DIVISION_COLORS[divisionOf(b)]; return theme.dark ? c[1] : c[0]; };
-  const bst = state.settings.bookStyle, bcol = state.settings.bookColor;
-  const bookRow = (idx: number, wide = false) => (
-    <BookCell key={idx} idx={idx} current={idx === book} onPress={() => setPicked(idx)} style={wide ? 'lista' : bst} color={bcol} colors={colorsOn} />
+  const done = (b: number, c: number, v?: number) => { onPick(b, c, v); onClose(); };
+  const pickBook = (i: number) => { setPicked(i); setCh(BOOKS[i].chapters === 1 && s.versePick ? 1 : null); };
+  const pickCh = (b: number, c: number) => (s.versePick ? setCh(c) : done(b, c));
+  const back = () => { if (ch !== null && picked !== null && BOOKS[picked].chapters > 1) setCh(null); else { setCh(null); setPicked(null); } };
+  const total = picked !== null && ch !== null ? loadChapter(tab.version, picked, ch).length : 0;
+
+  const numbers = (n: number, cur: number | null, onTap: (i: number) => void, label: string) => (
+    <ScrollView key={label} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 12, paddingBottom: 24 }}>
+      {Array.from({ length: n }, (_, i) => i + 1).map((i) => {
+        const on = i === cur;
+        return (
+          <Pressable key={i} onPress={() => onTap(i)} accessibilityLabel={`${label} ${i}`} style={({ pressed }) => ({ width: `${100 / 6}%`, height: 52, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+            <View style={{ minWidth: 40, height: 40, paddingHorizontal: 4, borderRadius: Math.min(theme.r.md, 20), alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.soft : 'transparent' }}>
+              <UIText size={17} weight={on ? 'semi' : 'regular'} color={on ? theme.accent : theme.ink}>{i}</UIText>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
+
   return (
-    <Sheet visible={visible} onClose={onClose} maxHeight={0.86} fill>
+    <Sheet visible={visible} onClose={onClose} onBack={picked !== null ? back : undefined} maxHeight={0.86} fill>
       {picked === null ? (
         <>
           <View style={{ paddingHorizontal: 20, paddingBottom: 6 }}>
@@ -37,16 +53,11 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
               <Icon name="search" size={18} color={theme.ink3} />
               <TextInput value={q} onChangeText={setQ} placeholder="Livro ou referência (rom, rm 8:28)" placeholderTextColor={theme.ink3}
                 style={{ flex: 1, fontFamily: FONT.sans, fontSize: 15, color: theme.ink, height: 44 }} />
-              {q ? <Pressable onPress={() => setQ('')} hitSlop={10}><Icon name="close" size={18} color={theme.ink3} /></Pressable> : null}
+              {q ? <Pressable onPress={() => setQ('')} hitSlop={10} accessibilityLabel="Limpar"><Icon name="close" size={18} color={theme.ink3} /></Pressable> : null}
             </View>
             {!term && (
-              <View style={{ flexDirection: 'row', gap: 18, paddingTop: 12 }}>
-                {([['divisao', 'Por divisão'], ['testamento', 'Por testamento']] as const).map(([id, label]) => (
-                  <Pressable key={id} onPress={() => dispatch({ type: 'settings', patch: { bookGroups: id } })} hitSlop={8}>
-                    <UIText size={13} weight={mode === id ? 'semi' : 'med'} color={mode === id ? theme.ink : theme.ink3}
-                      style={{ paddingBottom: 3, borderBottomWidth: 2, borderBottomColor: mode === id ? theme.accent : 'transparent' }}>{label}</UIText>
-                  </Pressable>
-                ))}
+              <View style={{ paddingTop: 12, alignItems: 'flex-start' }}>
+                <Segmented value={s.bookGroups} onChange={(v) => dispatch({ type: 'settings', patch: { bookGroups: v } })} options={GROUP_MODES} />
               </View>
             )}
           </View>
@@ -54,41 +65,46 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
             {term ? (
               <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
                 {direct && (
-                  <Pressable onPress={() => { onPick(direct.book, direct.chapter, direct.verse); onClose(); }} style={{ minHeight: 56, paddingHorizontal: 12, justifyContent: 'center' }}>
+                  <Pressable onPress={() => done(direct.book, direct.chapter, direct.verse)} style={{ minHeight: 56, paddingHorizontal: 12, justifyContent: 'center' }}>
                     <UIText size={12} color={theme.ink3}>Ir para</UIText>
                     <UIText size={17} weight="semi" color={theme.accent}>{refLabel(direct.book, direct.chapter, direct.verse)}</UIText>
                   </Pressable>
                 )}
-                {direct ? null : matches.length ? matches.map(({ i }) => bookRow(i, true)) : <UIText color={theme.ink3} style={{ padding: 12 }}>Nenhum livro encontrado.</UIText>}
+                {direct ? null : matches.length ? matches.map(({ i }) => <BookCell key={i} idx={i} current={i === book} onPress={() => pickBook(i)} style="lista" color={s.bookColor} colors={s.groupColors} />)
+                  : <UIText color={theme.ink3} style={{ padding: 12 }}>Nenhum livro encontrado.</UIText>}
               </View>
-            ) : groups.map((g) => (
-              <View key={g.name}>
-                <UIText size={12} weight="semi" color={colorsOn && mode === 'divisao' ? divColor(g.from) : theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{g.name}</UIText>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
-                  {Array.from({ length: g.to - g.from }, (_, i) => bookRow(g.from + i))}
-                </View>
-              </View>
-            ))}
-            <View style={{ height: 8 }} />
+            ) : (
+              <>
+                {s.versePick && (
+                  <Pressable onPress={() => { setPicked(book); setCh(chapter); }} accessibilityLabel="Escolher versículo deste capítulo" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 48, opacity: pressed ? 0.6 : 1 })}>
+                    <UIText size={14} color={theme.ink2}>Ir a um versículo de <UIText size={14} weight="semi" color={theme.accent}>{refLabel(book, chapter)}</UIText></UIText>
+                    <Icon name="chevR" size={18} color={theme.ink3} />
+                  </Pressable>
+                )}
+                <BookGroups current={book} onPick={pickBook} />
+              </>
+            )}
+            <View style={{ height: 20 }} />
           </ScrollView>
         </>
       ) : (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20 }}>
-            <IconButton label="Voltar aos livros" onPress={() => setPicked(null)}><Icon name="back" color={theme.ink2} /></IconButton>
-            <UIText size={18} weight="semi">{BOOKS[picked].name}</UIText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20, minHeight: 48 }}>
+            <IconButton label={ch !== null && BOOKS[picked].chapters > 1 ? 'Voltar aos capítulos' : 'Voltar aos livros'} onPress={back}><Icon name="back" color={theme.ink2} /></IconButton>
+            <View style={{ flex: 1 }}>
+              <UIText size={18} weight="semi" numberOfLines={1}>{BOOKS[picked].name}{ch !== null ? ` ${ch}` : ''}</UIText>
+              <UIText size={12} color={theme.ink3}>{ch !== null ? 'Escolha o versículo' : 'Escolha o capítulo'}</UIText>
+            </View>
+            {ch !== null && (
+              <Pressable onPress={() => done(picked, ch)} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                <UIText size={14} weight="semi" color={theme.accent}>Ler do começo</UIText>
+              </Pressable>
+            )}
           </View>
-          <Hairline />
-          <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', padding: 12 }}>
-            {Array.from({ length: BOOKS[picked].chapters }, (_, i) => i + 1).map((c) => {
-              const on = picked === book && c === chapter;
-              return (
-                <Pressable key={c} onPress={() => { onPick(picked, c); onClose(); }} style={{ width: `${100 / 6}%`, height: 52, alignItems: 'center', justifyContent: 'center' }}>
-                  <UIText size={17} weight={on ? 'semi' : 'regular'} color={on ? theme.accent : theme.ink}>{c}</UIText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <Hairline style={{ marginTop: 6 }} />
+          {ch === null
+            ? numbers(BOOKS[picked].chapters, picked === book ? chapter : null, (c) => pickCh(picked, c), 'Capítulo')
+            : numbers(total, null, (v) => done(picked, ch, v), 'Versículo')}
         </>
       )}
     </Sheet>

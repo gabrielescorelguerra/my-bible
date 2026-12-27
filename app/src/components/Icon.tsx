@@ -3,7 +3,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'book' | 'note' | 'set' | 'search' | 'tabs' | 'chevDown' | 'back' | 'close' | 'plus' | 'chevL' | 'chevR'
-  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open' | 'bookmark' | 'mic' | 'grip' | 'eye' | 'eyeOff';
+  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open' | 'bookmark' | 'mic' | 'grip' | 'eye' | 'eyeOff' | 'palette' | 'type' | 'verse' | 'layout' | 'shelf' | 'phone' | 'style';
 
 interface Props { name: IconName; size?: number; color: string; active?: boolean; strokeWidth?: number }
 
@@ -52,6 +52,13 @@ export function Icon({ name, size = 24, color, active, strokeWidth = 1.8 }: Prop
     case 'bookmark': body = <Path {...p} {...f} d="M7 4.5h10a1 1 0 011 1V20l-6-4.2L6 20V5.5a1 1 0 011-1z" />; break;
     case 'mic': body = (<><Rect {...p} {...f} x={9} y={3.5} width={6} height={10.5} rx={3} /><Path {...p} d="M6 11.5a6 6 0 0012 0M12 17.5V21" /></>); break;
     case 'grip': body = (<><Circle cx={9} cy={7} r={1.4} fill={color} /><Circle cx={15} cy={7} r={1.4} fill={color} /><Circle cx={9} cy={12} r={1.4} fill={color} /><Circle cx={15} cy={12} r={1.4} fill={color} /><Circle cx={9} cy={17} r={1.4} fill={color} /><Circle cx={15} cy={17} r={1.4} fill={color} /></>); break;
+    case 'style': body = (<><Rect {...p} x={4} y={4} width={7} height={7} rx={2} /><Rect {...p} x={13} y={4} width={7} height={7} rx={3.5} /><Rect {...p} x={4} y={13} width={7} height={7} rx={3.5} /><Rect {...p} x={13} y={13} width={7} height={7} rx={2} /></>); break;
+    case 'palette': body = <Path {...p} d="M12 3.8s-6 6.3-6 10.4a6 6 0 0012 0c0-4.1-6-10.4-6-10.4zM9.3 14.5a2.8 2.8 0 002.7 2.7" />; break;
+    case 'type': body = <Path {...p} d="M5 7V5h14v2M12 5v14M9.5 19h5" />; break;
+    case 'verse': body = <Path {...p} d="M4.5 6.5L6 5.5V10M10 6h9.5M10 10h9.5M4.5 15h15M4.5 19h9" />; break;
+    case 'layout': body = <><Rect {...p} x={5} y={3.5} width={14} height={17} rx={3} /><Path {...p} d="M5 8h14M5 16.5h14" /></>; break;
+    case 'shelf': body = <Path {...p} d="M5 5v14M9 5v14M13 5.5l4.5 13M3.5 19.5h17" />; break;
+    case 'phone': body = (<><Rect {...p} x={7} y={3} width={10} height={18} rx={2.5} /><Path {...p} d="M11 18h2" /></>); break;
     case 'eye': body = (<><Path {...p} d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z" /><Circle {...p} cx={12} cy={12} r={2.6} /></>); break;
     case 'eyeOff': body = <Path {...p} d="M4 4l16 16M9.8 6.3A9.6 9.6 0 0112 6c5.8 0 9 6 9 6a15 15 0 01-3.1 3.7M6.2 8.2C4.2 9.8 3 12 3 12s3.2 6 9 6c1.4 0 2.6-.3 3.7-.8M10.2 10.2a2.6 2.6 0 003.6 3.6" />; break;
   }
