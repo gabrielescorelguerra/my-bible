@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Animated, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, UIText, Hairline, Segmented, Sheet } from '../components/ui';
 import { VersionSheet } from '../components/Sheets';
 import { Icon, IconName } from '../components/Icon';
 import { BookGroups, GROUP_MODES } from '../components/BookGroups';
 import { versionById } from '../data/versions';
-import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, THEME_IDS, ThemeId, hlBg, CAT_SCHEMES, legible, resolveCats } from '../theme';
+import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, THEME_IDS, ThemeId, hlBg, CAT_SCHEMES, legible, resolveCats, tileBg } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
 import { shift, usePresence } from '../lib/anim';
@@ -47,7 +48,7 @@ function ThemeTile({ id }: { id: ThemeId }) {
   const on = s.theme === id;
   return (
     <View style={{ width: '33.33%', padding: 6 }}>
-      <Pressable onPress={() => dispatch({ type: 'settings', patch: { theme: id } })} accessibilityRole="button" accessibilityLabel={`Tema ${base.name}`} accessibilityState={{ selected: on }} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <Touch onPress={() => dispatch({ type: 'settings', patch: { theme: id } })} accessibilityRole="button" accessibilityLabel={`Tema ${base.name}`} accessibilityState={{ selected: on }} style={{}}>
         <View style={{ height: 84, borderRadius: Math.min(theme.r.md, 14), backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 9 : 10, justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ fontFamily: READ_FONTS[s.readFont].regular, fontSize: 21, lineHeight: 28, color: t.ink }}>Aa</Text>
@@ -58,7 +59,7 @@ function ThemeTile({ id }: { id: ThemeId }) {
           </View>
         </View>
         <UIText size={12.5} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2} numberOfLines={1} style={{ marginTop: 5, marginBottom: 4, textAlign: 'center' }}>{base.name}</UIText>
-      </Pressable>
+      </Touch>
     </View>
   );
 }
@@ -87,9 +88,9 @@ function Preview() {
 function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   const { theme } = useStore();
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.soft : 'transparent', justifyContent: 'center' }}>
+    <Touch onPress={onPress} accessibilityLabel={label} style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, backgroundColor: on ? theme.soft : 'transparent', justifyContent: 'center' }}>
       <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{label}</UIText>
-    </Pressable>
+    </Touch>
   );
 }
 
@@ -103,9 +104,9 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 6 }}>
         <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Fonte do texto</UIText>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.max(14, s.fontSize - 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Pressable>
+          <Touch onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.max(14, s.fontSize - 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Touch>
           <UIText weight="semi" style={{ width: 28, textAlign: 'center' }}>{s.fontSize}</UIText>
-          <Pressable onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.min(30, s.fontSize + 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Aumentar texto"><UIText size={22} weight="med">A</UIText></Pressable>
+          <Touch onPress={() => dispatch({ type: 'settings', patch: { fontSize: Math.min(30, s.fontSize + 1) } })} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Aumentar texto"><UIText size={22} weight="med">A</UIText></Touch>
         </View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -115,7 +116,7 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           return (
             <View key={id}>
               <Hairline />
-              <Pressable onPress={() => dispatch({ type: 'settings', patch: { readFont: id } })} accessibilityLabel={`Fonte ${f.name}`} style={({ pressed }) => ({ paddingHorizontal: 20, paddingVertical: 14, backgroundColor: on ? theme.soft : 'transparent', opacity: pressed ? 0.7 : 1 })}>
+              <Touch onPress={() => dispatch({ type: 'settings', patch: { readFont: id } })} accessibilityLabel={`Fonte ${f.name}`} style={{ paddingHorizontal: 20, paddingVertical: 14, backgroundColor: on ? theme.soft : 'transparent' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                   <UIText size={13} weight="semi" color={on ? theme.accent : theme.ink2}>{f.name} <UIText size={12} color={theme.ink3}>· {f.kind}</UIText></UIText>
                   {on && <Icon name="check" size={18} color={theme.accent} />}
@@ -124,7 +125,7 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(Math.min(s.fontSize, 22) * 0.9), color: theme.ink3 }}>{sup(1)} </Text>
                   No princípio, Deus criou os céus e a terra. Deus disse: “Haja luz”, e houve luz.
                 </Text>
-              </Pressable>
+              </Touch>
             </View>
           );
         })}
@@ -210,14 +211,14 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             {g.items.map((it, i) => (
               <View key={it.title}>
                 {i > 0 && <Hairline style={{ marginLeft: 60, marginRight: 20 }} />}
-                <Pressable onPress={it.go} accessibilityRole="button" accessibilityLabel={it.title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, minHeight: 62, opacity: pressed ? 0.6 : 1 })}>
+                <Touch onPress={it.go} accessibilityRole="button" accessibilityLabel={it.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, minHeight: 62 }}>
                   <Icon name={it.icon} size={24} color={theme.accent} />
                   <View style={{ flex: 1 }}>
                     <UIText size={16} weight="med">{it.title}</UIText>
                     <UIText size={12.5} color={theme.ink3} numberOfLines={1} style={{ marginTop: 1 }}>{it.value}</UIText>
                   </View>
                   <Icon name="chevR" size={18} color={theme.ink3} />
-                </Pressable>
+                </Touch>
               </View>
             ))}
           </View>
@@ -251,7 +252,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             const on = s.style === id;
             const uiFam = st.uiFont === 'jakarta' ? 'PlusJakartaSans_700Bold' : 'Inter_700Bold';
             return (
-              <Pressable key={id} onPress={() => set({ style: id })} accessibilityLabel={`Estilo ${st.name}`}
+              <Touch key={id} onPress={() => set({ style: id })} accessibilityLabel={`Estilo ${st.name}`}
                 style={{ width: 156, borderRadius: theme.r.md, backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: 12, gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: uiFam, fontSize: 15, color: t.ink }}>{st.name}</Text>
@@ -266,7 +267,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
                   <Text style={{ fontFamily: uiFam, fontSize: 10.5, color: t.accent }}>Rm 5:8</Text>
                 </View>
                 <Text numberOfLines={4} style={{ fontFamily: 'Inter_400Regular', fontSize: 11, lineHeight: 15, color: t.ink2, minHeight: 60 }}>{st.hint}</Text>
-              </Pressable>
+              </Touch>
             );
           })}
         </ScrollView>
@@ -279,7 +280,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             const t = THEMES[p.appearance.theme];
             const on = matched?.id === p.id;
             return (
-              <Pressable key={p.id} onPress={() => dispatch({ type: 'applyAppearance', appearance: p.appearance })} accessibilityLabel={`Preset ${p.name}`}
+              <Touch key={p.id} onPress={() => dispatch({ type: 'applyAppearance', appearance: p.appearance })} accessibilityLabel={`Preset ${p.name}`}
                 style={{ width: 124, borderRadius: theme.r.md, backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: 12, height: 104, justifyContent: 'space-between' }}>
                 <Text style={{ fontFamily: READ_FONTS[p.appearance.readFont].regular, fontSize: 26, color: t.ink }}>Aa<Text style={{ color: ACCENTS[p.appearance.accent] ? (t.dark ? ACCENTS[p.appearance.accent].dark : ACCENTS[p.appearance.accent].light) : t.accent }}>.</Text></Text>
                 <View>
@@ -287,13 +288,13 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
                   <UIText size={10.5} color={t.ink3} numberOfLines={1} style={{ marginTop: 1 }}>{p.hint}</UIText>
                 </View>
                 {on && <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="check" size={16} color={theme.accent} /></View>}
-              </Pressable>
+              </Touch>
             );
           })}
         </ScrollView>
         <View style={{ flexDirection: 'row', gap: 22, paddingHorizontal: 20, paddingTop: 14 }}>
-          <Pressable onPress={() => { setName(''); setNaming(true); }} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="semi" color={theme.accent}>Salvar atual como preset</UIText></Pressable>
-          <Pressable onPress={reset} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="med" color={theme.ink2}>Restaurar padrão</UIText></Pressable>
+          <Touch onPress={() => { setName(''); setNaming(true); }} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="semi" color={theme.accent}>Salvar atual como preset</UIText></Touch>
+          <Touch onPress={reset} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="med" color={theme.ink2}>Restaurar padrão</UIText></Touch>
         </View>
         {state.presets.length > 0 && (
           <View style={{ paddingTop: 4 }}>
@@ -302,9 +303,9 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
                 <Hairline />
                 <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, minHeight: 48 }}>
                   <UIText style={{ flex: 1 }} size={14}>{p.name}</UIText>
-                  <Pressable onPress={() => dispatch({ type: 'deletePreset', id: p.id })} hitSlop={6} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Excluir preset ${p.name}`}>
+                  <Touch onPress={() => dispatch({ type: 'deletePreset', id: p.id })} hitSlop={6} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Excluir preset ${p.name}`}>
                     <Icon name="trash" size={20} color={theme.ink3} />
-                  </Pressable>
+                  </Touch>
                 </View>
               </View>
             ))}
@@ -324,22 +325,22 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         <Section title="Destaque" />
         <Row title="Cor de destaque" hint="Usada em links, itens ativos e ações" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
-            <Pressable onPress={() => set({ accent: 'tema' })} accessibilityLabel="Cor do tema" hitSlop={4}
+            <Touch onPress={() => set({ accent: 'tema' })} accessibilityLabel="Cor do tema" hitSlop={4}
               style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: s.accent === 'tema' ? 2 : 1, borderColor: s.accent === 'tema' ? theme.accent : theme.line, justifyContent: 'center' }}>
               <UIText size={12.5} weight="med" color={theme.ink2}>Do tema</UIText>
-            </Pressable>
-            <Pressable onPress={() => { setHex(isHex(s.accent) ? s.accent : theme.accent); setCustom(true); }} accessibilityLabel="Cor personalizada" hitSlop={4}
+            </Touch>
+            <Touch onPress={() => { setHex(isHex(s.accent) ? s.accent : theme.accent); setCustom(true); }} accessibilityLabel="Cor personalizada" hitSlop={4}
               style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: isHex(s.accent) ? s.accent : undefined, borderWidth: isHex(s.accent) ? 3 : 1.5, borderColor: isHex(s.accent) ? theme.bg : theme.ink3, borderStyle: isHex(s.accent) ? 'solid' : 'dashed', alignItems: 'center', justifyContent: 'center' }}>
               {isHex(s.accent) ? <Icon name="check" size={16} color={lum(s.accent) > 0.5 ? '#000' : '#fff'} strokeWidth={2.4} /> : <UIText size={18} color={theme.ink3}>+</UIText>}
-            </Pressable>
+            </Touch>
             {Object.entries(ACCENTS).map(([id, a]) => {
               const col = theme.dark ? a.dark : a.light;
               const on = s.accent === id;
               return (
-                <Pressable key={id} onPress={() => set({ accent: id })} accessibilityLabel={`Cor ${a.name}`} hitSlop={4}
+                <Touch key={id} onPress={() => set({ accent: id })} accessibilityLabel={`Cor ${a.name}`} hitSlop={4}
                   style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: col, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 3 : 0, borderColor: theme.bg, outlineWidth: 0 }}>
                   {on && <Icon name="check" size={16} color={theme.dark ? '#000' : '#fff'} strokeWidth={2.4} />}
-                </Pressable>
+                </Touch>
               );
             })}
           </View>
@@ -355,13 +356,13 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         <Section title="Letra" />
         <Row title="Tamanho do texto">
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable onPress={() => set({ fontSize: Math.max(14, s.fontSize - 1) })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Pressable>
+            <Touch onPress={() => set({ fontSize: Math.max(14, s.fontSize - 1) })} style={{ width: 44, height: 44, borderRadius: Math.min(theme.r.md, 14), backgroundColor: tileBg(theme), alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Diminuir texto"><UIText size={14} weight="med" color={theme.ink2}>A</UIText></Touch>
             <UIText weight="semi" style={{ width: 34, textAlign: 'center' }}>{s.fontSize}</UIText>
-            <Pressable onPress={() => set({ fontSize: Math.min(30, s.fontSize + 1) })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Aumentar texto"><UIText size={24} weight="med">A</UIText></Pressable>
+            <Touch onPress={() => set({ fontSize: Math.min(30, s.fontSize + 1) })} style={{ width: 44, height: 44, borderRadius: Math.min(theme.r.md, 14), backgroundColor: tileBg(theme), alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Aumentar texto"><UIText size={24} weight="med">A</UIText></Touch>
           </View>
         </Row>
         <Hairline />
-        <Pressable onPress={() => setFontOpen(true)} accessibilityLabel="Escolher fonte" style={{ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Touch onPress={() => setFontOpen(true)} accessibilityLabel="Escolher fonte" style={{ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
             <UIText size={15}>Fonte</UIText>
             <UIText size={12} color={theme.ink3} style={{ marginTop: 2 }}>{READ_FONTS[s.readFont].kind}</UIText>
@@ -370,7 +371,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             <Text style={{ fontFamily: READ_FONTS[s.readFont].regular, fontSize: 20, color: theme.accent }}>{READ_FONTS[s.readFont].name}</Text>
             <Icon name="chevR" size={18} color={theme.ink3} />
           </View>
-        </Pressable>
+        </Touch>
         <Hairline />
         <Row title="Peso do texto"><Segmented value={s.weight} onChange={(v) => set({ weight: v })} options={[{ id: 'normal', label: 'Normal' }, { id: 'forte', label: 'Mais forte' }]} /></Row>
         <Section title="Espaço" />
@@ -421,13 +422,13 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
           </View>
         </Row>
         <Hairline />
-        <Pressable onPress={() => { setFrom('livros'); setPage('categorias'); }} accessibilityRole="button" accessibilityLabel="Cores dos livros" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+        <Touch onPress={() => { setFrom('livros'); setPage('categorias'); }} accessibilityRole="button" accessibilityLabel="Cores dos livros" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 56 }}>
           <UIText size={15}>Cores dos livros</UIText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             {s.groupColors ? theme.cats.map((c, i) => <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c }} />) : <UIText size={13} color={theme.ink3}>Sem cor</UIText>}
             <Icon name="chevR" size={18} color={theme.ink3} />
           </View>
-        </Pressable>
+        </Touch>
         <Hairline />
         <Section title="Ao escolher" />
         <Row title="Escolher o versículo" hint="Depois do capítulo, toque num versículo e ele abre no centro da tela">{sw(s.versePick, (v) => set({ versePick: v }))}</Row>
@@ -449,11 +450,11 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             const cols = resolveCats({ ...theme, cats: THEMES[s.theme].cats }, c.id);
             return (
               <View key={c.id} style={{ width: '50%', padding: 6 }}>
-                <Pressable onPress={() => set({ catScheme: c.id })} accessibilityRole="button" accessibilityLabel={`Paleta ${c.name}`} accessibilityState={{ selected: on }}
-                  style={({ pressed }) => ({ borderRadius: Math.min(theme.r.md, 14), borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 11 : 12, gap: 10, opacity: pressed ? 0.7 : 1 })}>
+                <Touch onPress={() => set({ catScheme: c.id })} accessibilityRole="button" accessibilityLabel={`Paleta ${c.name}`} accessibilityState={{ selected: on }}
+                  style={{ borderRadius: Math.min(theme.r.md, 14), borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 11 : 12, gap: 10 }}>
                   <View style={{ flexDirection: 'row', height: 18, borderRadius: 5, overflow: 'hidden' }}>{cols.map((x, i) => <View key={i} style={{ flex: 1, backgroundColor: x }} />)}</View>
                   <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{c.name}</UIText>
-                </Pressable>
+                </Touch>
               </View>
             );
           })}
@@ -466,26 +467,26 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             <View key={g.name}>
               {i > 0 && <Hairline style={{ marginLeft: 64 }} />}
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 8 }}>
-                <Pressable onPress={() => setCatEdit(i)} accessibilityRole="button" accessibilityLabel={`Mudar cor de ${g.name}`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 20, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+                <Touch onPress={() => setCatEdit(i)} accessibilityRole="button" accessibilityLabel={`Mudar cor de ${g.name}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 20, minHeight: 56 }}>
                   <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.cats[i] }} />
                   <View style={{ flex: 1 }}>
                     <UIText size={15}>{g.name}</UIText>
                     <UIText size={12} color={theme.ink3} numberOfLines={1}>{own ? 'Cor sua' : 'Da paleta'}</UIText>
                   </View>
-                </Pressable>
+                </Touch>
                 {own && (
-                  <Pressable onPress={() => { const { [i]: _, ...rest } = s.catColors; set({ catColors: rest }); }} accessibilityLabel={`Voltar ${g.name} à paleta`} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+                  <Touch onPress={() => { const { [i]: _, ...rest } = s.catColors; set({ catColors: rest }); }} accessibilityLabel={`Voltar ${g.name} à paleta`} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
                     <UIText size={13} weight="semi" color={theme.accent}>Voltar à paleta</UIText>
-                  </Pressable>
+                  </Touch>
                 )}
               </View>
             </View>
           );
         })}
         {Object.keys(s.catColors).length > 1 && (
-          <Pressable onPress={() => dispatch({ type: 'settings', patch: { catColors: {} }, undo: 'Cores suas removidas' })} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
+          <Touch onPress={() => dispatch({ type: 'settings', patch: { catColors: {} }, undo: 'Cores suas removidas' })} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
             <UIText size={14} weight="semi" color={theme.accent}>Voltar todas à paleta</UIText>
-          </Pressable>
+          </Touch>
         )}
         </>)}
         </>)}
@@ -502,24 +503,24 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
           <View key={i}>
             <Hairline />
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, minHeight: 56, gap: 12 }}>
-              <Pressable onPress={() => setHlEdit(i)} accessibilityLabel={`Mudar cor ${c.name}`} hitSlop={6}
+              <Touch onPress={() => setHlEdit(i)} accessibilityLabel={`Mudar cor ${c.name}`} hitSlop={6}
                 style={{ width: 36, height: 36, borderRadius: theme.r.sm, backgroundColor: hlBg(c.color, theme), borderWidth: 1, borderColor: theme.line }} />
               <TextInput value={c.name} onChangeText={(t) => dispatch({ type: 'hlEdit', index: i, patch: { name: t } })} maxLength={24} placeholder="Nome (categoria)" placeholderTextColor={theme.ink3}
                 style={{ flex: 1, fontFamily: FONT.sans, fontSize: 16, color: theme.ink, height: 48 }} />
               {state.hlPalette.length > 1 && (
-                <Pressable onPress={() => dispatch({ type: 'hlRemove', index: i })}
+                <Touch onPress={() => dispatch({ type: 'hlRemove', index: i })}
                   style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Remover cor ${c.name}`}>
                   <Icon name="trash" size={20} color={theme.ink3} />
-                </Pressable>
+                </Touch>
               )}
             </View>
           </View>
         ))}
         <Hairline />
         {state.hlPalette.length < 8 && (
-          <Pressable onPress={() => setHlEdit(-1)} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
+          <Touch onPress={() => setHlEdit(-1)} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
             <UIText size={14} weight="semi" color={theme.accent}>+ Adicionar cor</UIText>
-          </Pressable>
+          </Touch>
         )}
 
         </>)}
@@ -543,7 +544,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.10.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.11.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
         </>)}
         </ScrollView>
@@ -565,9 +566,9 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
           <TextInput value={name} onChangeText={setName} autoFocus placeholder="Nome do preset" placeholderTextColor={theme.ink3} maxLength={28}
             style={{ fontFamily: FONT.sans, fontSize: 17, color: theme.ink, height: 52, borderBottomWidth: 1, borderBottomColor: theme.line }} />
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 6 }}>
-            <Pressable onPress={() => { dispatch({ type: 'savePreset', id: newId(), name: name || 'Meu preset' }); setNaming(false); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Touch onPress={() => { dispatch({ type: 'savePreset', id: newId(), name: name || 'Meu preset' }); setNaming(false); }} style={{ minHeight: 44, justifyContent: 'center' }}>
               <UIText color={theme.accent} weight="semi" size={15}>Salvar</UIText>
-            </Pressable>
+            </Touch>
           </View>
         </View>
       </Sheet>

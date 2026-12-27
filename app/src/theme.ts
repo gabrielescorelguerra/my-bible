@@ -155,7 +155,10 @@ export function hlBg(base: string | undefined, t: { bg: string; dark?: boolean }
 const rgbOf = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const lumi = (h: string) => { const [r, g, b] = rgbOf(h).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a: string, b: string) => { const x = lumi(a), y = lumi(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const blend = (a: string, b: string, w: number) => { const x = rgbOf(a), y = rgbOf(b); return '#' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w)).toString(16).padStart(2, '0')).join(''); };
+export const blend = (a: string, b: string, w: number) => { const x = rgbOf(a), y = rgbOf(b); return '#' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w)).toString(16).padStart(2, '0')).join(''); };
+
+/** Fundo neutro das peças que se tocam (números, livros, botões): um degrau acima do fundo, sem borda. */
+export const tileBg = (t: { bg: string; ink: string; dark: boolean }) => (/^#[0-9a-f]{6}$/i.test(t.bg) && /^#[0-9a-f]{6}$/i.test(t.ink) ? blend(t.ink, t.bg, t.dark ? 0.09 : 0.055) : t.bg);
 
 /** Aproxima a cor da tinta do tema só o necessário para dar para ler sobre o fundo. */
 export function legible(hex: string, t: { bg: string; ink: string }, min = 4.3): string {

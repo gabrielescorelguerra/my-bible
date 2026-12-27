@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Keyboard, Modal, PanResponder, Pressable, StyleSheet, Text, TextProps, View, ViewStyle, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from './Touch';
 import { useStore } from '../store';
-import { FONT } from '../theme';
+import { FONT, blend, tileBg } from '../theme';
 import { usePresence, dur, EASE_OUT } from '../lib/anim';
 
 /** Texto de interface (sans). */
@@ -15,10 +16,10 @@ export function UIText({ weight = 'regular', size = 15, color, style, ...rest }:
 /** Botão de ícone com alvo de toque de 44 px. */
 export function IconButton({ onPress, children, style, label }: { onPress: () => void; children: React.ReactNode; style?: ViewStyle; label: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={2}
-      style={({ pressed }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 }, style]}>
+    <Touch onPress={onPress} accessibilityLabel={label} hitSlop={2}
+      style={[{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, style]}>
       {children}
-    </Pressable>
+    </Touch>
   );
 }
 
@@ -83,9 +84,9 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8, fill = fals
   );
 }
 
-/** Escolha entre rótulos. Nos estilos GEG, o sublinhado desliza até a opção escolhida. */
+/** Escolha entre rótulos: um trilho com uma peça que desliza até a opção escolhida. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
-  const { theme, style } = useStore();
+  const { theme } = useStore();
   const pos = useRef<Record<string, { x: number; w: number }>>({}).current;
   const x = useRef(new Animated.Value(0)).current;
   const w = useRef(new Animated.Value(0)).current;
@@ -100,18 +101,20 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     ]).start();
   };
   useEffect(() => { move(true); }, [value]);
-  const slide = style.underlineTabs;
+  const rad = Math.min(theme.r.md, 12);
   return (
-    <View style={{ flexDirection: 'row', gap: 18 }}>
-      {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} hitSlop={8} onLayout={(e) => { pos[o.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (o.id === value) move(false); }}>
-          <UIText size={14} weight={o.id === value ? 'semi' : 'med'} color={o.id === value ? theme.ink : theme.ink3}
-            style={{ paddingBottom: 3, borderBottomWidth: 2, borderBottomColor: !slide && o.id === value ? theme.accent : 'transparent' }}>
-            {o.label}
-          </UIText>
-        </Pressable>
-      ))}
-      {slide && <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, height: 2, borderRadius: 1, backgroundColor: theme.accent, left: x, width: w }} />}
+    <View style={{ flexDirection: 'row', backgroundColor: tileBg(theme), borderRadius: rad ? rad + 3 : 0, padding: 3, flexShrink: 0 }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: x, width: w, borderRadius: rad, backgroundColor: theme.dark ? blend(theme.ink, theme.bg, 0.22) : theme.surface, elevation: theme.dark ? 0 : 1, shadowColor: '#000', shadowOpacity: theme.dark ? 0 : 0.1, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } }} />
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <Touch key={o.id} haptic={!on} onPress={() => onChange(o.id)} accessibilityState={{ selected: on }} hitSlop={{ top: 5, bottom: 5 }}
+            onLayout={(e) => { pos[o.id] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; if (on) move(false); }}
+            kind="peca" style={{ height: 34, paddingHorizontal: 11, borderRadius: rad, flexGrow: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1, elevation: 2 }}>
+            <UIText size={13.5} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{o.label}</UIText>
+          </Touch>
+        );
+      })}
     </View>
   );
 }

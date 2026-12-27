@@ -1,5 +1,8 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Icon } from './Icon';
+import { legible, tileBg } from '../theme';
+import { Touch } from './Touch';
 import { useStore } from '../store';
 import { UIText } from './ui';
 import { BOOKS, divisionOf } from '../data/books';
@@ -23,41 +26,35 @@ export function BookCell({ idx, current, onPress, style: st, color: cm, colors }
   const col = theme.cats[divisionOf(idx)];
   const b = BOOKS[idx];
   const eff: BookColor | null = !colors ? null : st === 'blocos' && cm !== 'contorno' ? 'fundo' : cm;
-  const tint = eff === 'fundo' ? mix(col, theme.bg, theme.dark ? 0.26 : 0.16) : undefined;
-  const nameColor = current ? theme.accent : eff === 'texto' ? col : theme.ink;
-  const rad = Math.min(theme.r.sm + 2, 8);
-  const box = {
-    backgroundColor: tint, borderRadius: eff === 'fundo' || eff === 'contorno' || st === 'blocos' || st === 'grade' ? rad : 0,
-    borderWidth: eff === 'contorno' ? 1 : 0, borderColor: mix(col, theme.bg, 0.55),
-  };
-  const marker = eff === 'barra' ? <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: col }} />
-    : eff === 'ponto' ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col, marginHorizontal: 1 }} /> : null;
+  const hue = colors && cm !== 'texto' ? mix(col, theme.bg, theme.dark ? 0.26 : 0.16) : undefined;
+  const base = eff === 'fundo' ? hue! : eff === 'contorno' ? theme.bg : tileBg(theme);
+  const bg = current ? mix(theme.accent, theme.bg, theme.dark ? 0.3 : 0.2) : base;
+  const ink = current ? legible(theme.accent, { bg, ink: theme.ink }, 4.5) : eff === 'texto' ? legible(col, { bg, ink: theme.ink }) : theme.ink;
+  const sub = legible(theme.ink2, { bg, ink: theme.ink }, 4.3);
+  const marker = eff === 'barra' ? <View style={{ width: 4, height: 20, borderRadius: 2, backgroundColor: col }} />
+    : eff === 'ponto' ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col }} /> : null;
+  const box = { borderRadius: Math.min(theme.r.md, 12), backgroundColor: bg, borderWidth: eff === 'contorno' ? 1 : 0, borderColor: mix(col, theme.bg, 0.55) };
   const wrap = (children: React.ReactNode, style: object) => (
-    <View style={{ width: CELL_WIDTH[st] as any, padding: st === 'grade' || st === 'blocos' ? 3 : eff === 'contorno' || eff === 'fundo' ? 2 : 0 }}>
-      <Pressable onPress={onPress} accessibilityLabel={b.name} style={({ pressed }) => [box, style, { opacity: pressed ? 0.6 : 1 }]}>{children}</Pressable>
+    <View style={{ width: CELL_WIDTH[st] as any, padding: 3 }}>
+      <Touch haptic onPress={onPress} disabled={!onPress} accessibilityLabel={b.name} accessibilityState={{ selected: !!current }} style={[box, style]}>{children}</Touch>
     </View>
   );
-  if (st === 'grade') {
-    return wrap(<>
-      <UIText size={16} weight="bold" color={nameColor}>{b.abbr}</UIText>
-      <UIText size={10} color={theme.ink3} numberOfLines={1}>{b.chapters} cap.</UIText>
-    </>, { height: 58, alignItems: 'center', justifyContent: 'center', gap: 1, backgroundColor: tint ?? theme.soft });
-  }
-  if (st === 'blocos') {
-    return wrap(<>
-      <UIText size={15} weight={current ? 'semi' : 'med'} color={nameColor} numberOfLines={1}>{b.name}</UIText>
-      <UIText size={11} color={theme.ink3}>{b.chapters} cap.</UIText>
-    </>, { minHeight: 58, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', backgroundColor: tint ?? theme.soft });
-  }
-  if (st === 'lista') {
-    return wrap(<>
-      {marker}
-      <UIText size={16} weight={current ? 'semi' : 'regular'} color={nameColor} style={{ flex: 1 }}>{b.name}</UIText>
-      <UIText size={12} color={theme.ink3}>{b.abbr} · {b.chapters}</UIText>
-    </>, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 12 });
-  }
+  if (st === 'grade') return wrap(<>
+    <UIText size={16} weight="bold" color={ink}>{b.abbr}</UIText>
+    <UIText size={10.5} color={sub} numberOfLines={1}>{b.chapters} cap.</UIText>
+  </>, { height: 58, alignItems: 'center', justifyContent: 'center', gap: 1 });
+  if (st === 'blocos') return wrap(<>
+    <UIText size={15} weight={current ? 'semi' : 'med'} color={ink} numberOfLines={1}>{b.name}</UIText>
+    <UIText size={11.5} color={sub}>{b.chapters === 1 ? '1 capítulo' : `${b.chapters} capítulos`}</UIText>
+  </>, { minHeight: 60, paddingHorizontal: 12, justifyContent: 'center', gap: 1 });
+  if (st === 'lista') return wrap(<>
+    {marker}
+    <UIText size={16} weight={current ? 'semi' : 'med'} color={ink} style={{ flex: 1 }}>{b.name}</UIText>
+    <UIText size={12} color={sub}>{b.chapters} cap.</UIText>
+    <Icon name="chevR" size={16} color={sub} />
+  </>, { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, paddingHorizontal: 12 });
   return wrap(<>
     {marker}
-    <UIText size={16} weight={current ? 'semi' : 'regular'} color={nameColor} numberOfLines={1} style={{ flexShrink: 1 }}>{b.name}</UIText>
-  </>, { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: eff === 'contorno' || eff === 'fundo' ? 8 : 11, paddingHorizontal: 10 });
+    <UIText size={15} weight={current ? 'semi' : 'med'} color={ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1 }}>{b.name}</UIText>
+  </>, { flexDirection: 'row', alignItems: 'center', gap: 9, height: 48, paddingHorizontal: 11 });
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import { Touch } from './Touch';
 import { useStore } from '../store';
 import { Sheet, UIText } from './ui';
 import { Icon } from './Icon';
@@ -22,9 +23,9 @@ export function ColorSheet({ visible, onClose, initial, title, onApply, preview 
           {PALETTE.map((c) => {
             const on = hex.toLowerCase() === c.toLowerCase();
             return (
-              <Pressable key={c} onPress={() => setHex(c)} accessibilityLabel={`Cor ${c}`} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: on ? 3 : 0, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <Touch key={c} onPress={() => setHex(c)} accessibilityLabel={`Cor ${c}`} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: on ? 3 : 0, borderColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 {on && <Icon name="check" size={18} color={lum(c) > 0.5 ? '#000' : '#fff'} strokeWidth={2.4} />}
-              </Pressable>
+              </Touch>
             );
           })}
         </View>
@@ -35,9 +36,9 @@ export function ColorSheet({ visible, onClose, initial, title, onApply, preview 
           {isHex(hex) && (preview ? preview(hex) : <Text style={{ fontFamily: FONT.sansSemi, fontSize: 15, color: hex, textDecorationLine: 'underline' }}>Rm 5:8</Text>)}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-          <Pressable disabled={!isHex(hex)} onPress={() => { onApply(hex.toUpperCase()); onClose(); }} style={{ minHeight: 44, justifyContent: 'center', opacity: isHex(hex) ? 1 : 0.4 }}>
+          <Touch disabled={!isHex(hex)} onPress={() => { onApply(hex.toUpperCase()); onClose(); }} style={{ minHeight: 44, justifyContent: 'center', opacity: isHex(hex) ? 1 : 0.4 }}>
             <UIText color={theme.accent} weight="semi" size={15}>Aplicar</UIText>
-          </Pressable>
+          </Touch>
         </View>
       </View>
     </Sheet>

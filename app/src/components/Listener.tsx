@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
+import { Animated, Platform, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { Touch } from './Touch';
 import { useStore } from '../store';
 import { UIText } from './ui';
 import { Icon } from './Icon';
@@ -103,7 +104,7 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
   return (
     <>
       {on && !sug && (
-        <Pressable onPress={() => dispatch({ type: 'settings', patch: { listen: false } })} accessibilityLabel="Ouvindo. Toque para parar"
+        <Touch onPress={() => dispatch({ type: 'settings', patch: { listen: false } })} accessibilityLabel="Ouvindo. Toque para parar"
           style={{ position: 'absolute', right: 14, bottom: bottom + 64, flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, opacity: hearing ? 1 : 0.55 }}>
           <Icon name="mic" size={15} color={theme.accent} />
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 14 }}>
@@ -111,7 +112,7 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
               <Animated.View key={i} style={{ width: 3, borderRadius: 2, backgroundColor: theme.accent, height: level.interpolate({ inputRange: [0, 1], outputRange: [3, 3 + 11 * m] }) }} />
             ))}
           </View>
-        </Pressable>
+        </Touch>
       )}
       {p.mounted && r && (
         <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom, opacity: p.v, transform: [{ translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [shift(24), 0] }) }] }}>
@@ -119,7 +120,7 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4 }}>
               <Icon name="mic" size={16} color={theme.accent} />
               <UIText size={11} weight="semi" color={theme.ink3} style={{ marginLeft: 8, letterSpacing: 1, textTransform: 'uppercase', flex: 1 }}>Ouvi · {versionById(version).code}</UIText>
-              <Pressable onPress={() => setSug(null)} style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Dispensar"><Icon name="close" size={18} color={theme.ink3} /></Pressable>
+              <Touch onPress={() => setSug(null)} style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Dispensar"><Icon name="close" size={18} color={theme.ink3} /></Touch>
             </View>
             <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
               <UIText size={22} weight="bold" numberOfLines={1} style={{ letterSpacing: -0.4 }}>{refLabel(r.book, r.chapter, r.verse)}</UIText>
@@ -134,10 +135,10 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
                 {verses.map((_, i) => {
                   const on = r.verse === i + 1;
                   return (
-                    <Pressable key={i} onPress={() => pick(i + 1)} accessibilityLabel={`Versículo ${i + 1}`}
+                    <Touch key={i} onPress={() => pick(i + 1)} accessibilityLabel={`Versículo ${i + 1}`}
                       style={{ minWidth: 40, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.accent : 'transparent', borderWidth: 1, borderColor: on ? theme.accent : theme.line }}>
                       <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.bg : theme.ink2}>{i + 1}</UIText>
-                    </Pressable>
+                    </Touch>
                   );
                 })}
               </ScrollView>
@@ -146,20 +147,20 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 2, gap: 12, alignItems: 'center' }} style={{ flexGrow: 0 }}>
                 <UIText size={11.5} color={theme.ink3}>Antes:</UIText>
                 {recent.map((x) => (
-                  <Pressable key={key(x)} onPress={() => { setRecent((rr) => [r, ...rr.filter((y) => key(y) !== key(x))].slice(0, 3)); setSug(x); }} hitSlop={6}>
+                  <Touch key={key(x)} onPress={() => { setRecent((rr) => [r, ...rr.filter((y) => key(y) !== key(x))].slice(0, 3)); setSug(x); }} hitSlop={6}>
                     <UIText size={12.5} weight="med" color={theme.accent}>{refLabel(x.book, x.chapter, x.verse)}</UIText>
-                  </Pressable>
+                  </Touch>
                 ))}
               </ScrollView>
             )}
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: theme.line, marginTop: 8 }}>
-              <Pressable onPress={() => { const x = r; setSug(null); onOpen(x, false); }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir nesta aba">
+              <Touch onPress={() => { const x = r; setSug(null); onOpen(x, false); }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir nesta aba">
                 <UIText size={14} weight="semi" color={theme.ink2}>Abrir aqui</UIText>
-              </Pressable>
+              </Touch>
               <View style={{ width: 1, backgroundColor: theme.line }} />
-              <Pressable onPress={() => { const x = r; setSug(null); onOpen(x, true); }} style={{ flex: 1.3, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir em nova aba">
+              <Touch onPress={() => { const x = r; setSug(null); onOpen(x, true); }} style={{ flex: 1.3, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir em nova aba">
                 <UIText size={14} weight="semi" color={theme.accent}>Abrir em nova aba</UIText>
-              </Pressable>
+              </Touch>
             </View>
           </View>
         </Animated.View>

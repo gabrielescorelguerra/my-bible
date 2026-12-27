@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Touch } from '../components/Touch';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Note, useStore } from '../store';
 import { IconButton, UIText, Hairline } from '../components/ui';
@@ -73,10 +74,10 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
                 const on = cat === i;
                 const c = i === null ? null : state.hlPalette[i];
                 return (
-                  <Pressable key={String(i)} onPress={() => setCat(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line }}>
+                  <Touch key={String(i)} onPress={() => setCat(i)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line }}>
                     {c && <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: hlBg(c.color, theme) }} />}
                     <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{c ? `${c.name || 'Sem nome'} · ${counts[i!]}` : `Todos · ${grifos.length}`}</UIText>
-                  </Pressable>
+                  </Touch>
                 );
               })}
             </ScrollView>
@@ -86,14 +87,14 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
               return (
                 <View key={`${g.book}:${g.chapter}:${g.verse}`}>
                   <Hairline />
-                  <Pressable onPress={() => onGo({ book: g.book, chapter: g.chapter, verse: g.verse })} style={({ pressed }) => ({ paddingHorizontal: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+                  <Touch onPress={() => onGo({ book: g.book, chapter: g.chapter, verse: g.verse })} style={{ paddingHorizontal: 20, paddingVertical: 14 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: hlBg(c?.color, theme) }} />
                       <UIText size={12} weight="semi" color={theme.ink2}>{refLabel(g.book, g.chapter, g.verse)}</UIText>
                       <UIText size={12} color={theme.ink3}>{c?.name}</UIText>
                     </View>
                     <Text numberOfLines={3} style={{ fontFamily: rf.regular, fontSize: 16, lineHeight: 24, color: theme.ink, backgroundColor: hlBg(c?.color, theme) }}>{text}</Text>
-                  </Pressable>
+                  </Touch>
                 </View>
               );
             })}
@@ -110,13 +111,13 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
                 <View key={g.key}>
                   <Hairline />
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-                    <Pressable onPress={() => onGo({ book: g.book, chapter: g.chapter, verse: g.verse })} style={({ pressed }) => ({ flex: 1, paddingLeft: 20, paddingVertical: 14, opacity: pressed ? 0.6 : 1 })}>
+                    <Touch onPress={() => onGo({ book: g.book, chapter: g.chapter, verse: g.verse })} style={{ flex: 1, paddingLeft: 20, paddingVertical: 14 }}>
                       <UIText size={12} weight="semi" color={theme.accent} style={{ marginBottom: 6 }}>{refLabel(g.book, g.chapter, g.verse)} · {fmtDate(g.at)}</UIText>
                       <Text numberOfLines={4} style={{ fontFamily: rf.regular, fontSize: 16, lineHeight: 24, color: theme.ink }}>{text}</Text>
-                    </Pressable>
-                    <Pressable onPress={() => dispatch({ type: 'saveVerses', keys: [g.key], on: false })} accessibilityLabel={`Remover ${refLabel(g.book, g.chapter, g.verse)} dos salvos`} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                    </Touch>
+                    <Touch onPress={() => dispatch({ type: 'saveVerses', keys: [g.key], on: false })} accessibilityLabel={`Remover ${refLabel(g.book, g.chapter, g.verse)} dos salvos`} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="bookmark" size={20} color={theme.accent} active />
-                    </Pressable>
+                    </Touch>
                   </View>
                 </View>
               );
@@ -135,12 +136,12 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
             {ns.map((n) => (
               <View key={n.id}>
                 <Hairline />
-                <Pressable onPress={() => onOpen(n.id)} style={({ pressed }) => ({ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 15, opacity: pressed ? 0.6 : 1 })}>
+                <Touch onPress={() => onOpen(n.id)} style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 15 }}>
                   <UIText numberOfLines={3} style={{ fontFamily: rf.regular, fontSize: 17, lineHeight: 25 }}>{n.text || 'Nota vazia'}</UIText>
                   <UIText numberOfLines={1} size={12} color={theme.ink3} style={{ marginTop: 8 }}>
                     <UIText size={12} weight="med" color={theme.ink2}>{refLabel(n.book, n.chapter, n.v1, n.v2)}</UIText> · {fmtDate(n.updated)} · {noteQuote(n, state.settings.version)}
                   </UIText>
-                </Pressable>
+                </Touch>
               </View>
             ))}
           </View>

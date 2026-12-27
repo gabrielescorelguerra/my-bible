@@ -12,18 +12,16 @@ export interface StyleInfo {
   uiFont: 'inter' | 'jakarta';
   /** barra inferior: 'ativa' mostra o nome só da aba atual */
   navLabels: 'todas' | 'ativa';
-  /** sublinhado deslizante nas escolhas (Segmented) */
-  underlineTabs: boolean;
   /** onda de progresso do capítulo sob o cabeçalho */
   wave: boolean;
   /** fator de velocidade, deslocamento e mola (do perfil de movimento) vêm do próprio perfil */
 }
 
 export const STYLES: Record<StyleId, StyleInfo> = {
-  classico: { id: 'classico', name: 'Clássico', hint: 'Papel quente e terracota. O visual original.', uiFont: 'inter', navLabels: 'todas', underlineTabs: false, wave: false },
+  classico: { id: 'classico', name: 'Clássico', hint: 'Papel quente e terracota. O visual original.', uiFont: 'inter', navLabels: 'todas', wave: false },
   ritmo: {
     id: 'ritmo', name: 'Ritmo', hint: 'Calmo e acolhedor, como o geg-tracker. Laranja queimado, cantos suaves.',
-    uiFont: 'jakarta', navLabels: 'ativa', underlineTabs: true, wave: true,
+    uiFont: 'jakarta', navLabels: 'ativa', wave: true,
     perfil: {
       nome: 'Minha Bíblia · Ritmo',
       marca: { primaria: '#D98242', sobrescrever: { claro: { primaria: '#A36031', 'primaria-texto': '#A36031', 'icone-inicio': '#D98242', 'icone-fim': '#A36031' }, escuro: { 'icone-inicio': '#D98242', 'icone-fim': '#A36031' } } },
@@ -33,7 +31,7 @@ export const STYLES: Record<StyleId, StyleInfo> = {
   },
   sobrio: {
     id: 'sobrio', name: 'Sóbrio', hint: 'Neutro, reto e rápido. Quase nenhum enfeite, para ler e estudar.',
-    uiFont: 'inter', navLabels: 'todas', underlineTabs: true, wave: false,
+    uiFont: 'inter', navLabels: 'todas', wave: false,
     perfil: {
       nome: 'Minha Bíblia · Sóbrio', marca: { primaria: '#3F6C9E' }, neutros: 'fixos',
       tipografia: { texto: 'inter' }, cabecalho: { estilo: 'neutro' }, cobrinha: { posicao: 'nenhuma' },
@@ -42,7 +40,7 @@ export const STYLES: Record<StyleId, StyleInfo> = {
   },
   expressivo: {
     id: 'expressivo', name: 'Expressivo', hint: 'Verde vivo, cantos redondos, molas e a cobrinha em destaque.',
-    uiFont: 'jakarta', navLabels: 'ativa', underlineTabs: true, wave: true,
+    uiFont: 'jakarta', navLabels: 'ativa', wave: true,
     perfil: {
       nome: 'Minha Bíblia · Expressivo', marca: { primaria: '#1F8A5B' },
       tipografia: { texto: 'jakarta' }, cabecalho: { estilo: 'expressivo' }, cobrinha: { posicao: 'atravessa', intensidade: 'forte', escala: 'larga' },

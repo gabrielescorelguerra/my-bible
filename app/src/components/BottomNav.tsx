@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { dur, shift, EASE_OUT } from '../lib/anim';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from './Touch';
 import { useStore } from '../store';
 import { Icon, IconName } from './Icon';
 import { UIText } from './ui';
@@ -25,11 +26,11 @@ export function BottomNav({ value, onChange }: { value: TabId; onChange: (t: Tab
       {order.map((id) => ITEMS.find((x) => x.id === id)!).map((it) => {
         const on = it.id === value;
         return (
-          <Pressable key={it.id} onPress={() => onChange(it.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
+          <Touch key={it.id} onPress={() => onChange(it.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
             style={{ flex: 1, height: 58, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <Icon name={it.icon} color={on ? theme.accent : theme.ink3} active={on} />
             {labels && <NavLabel text={it.label} on={on} onlyActive={onlyActive} />}
-          </Pressable>
+          </Touch>
         );
       })}
     </View>

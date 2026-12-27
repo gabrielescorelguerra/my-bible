@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, Sheet, UIText, Hairline } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -52,18 +53,18 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 4, paddingRight: 8 }}>
-        <Pressable onPress={onBack} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingRight: 8 }} accessibilityLabel="Voltar para notas">
+        <Touch onPress={onBack} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingRight: 8 }} accessibilityLabel="Voltar para notas">
           <Icon name="back" color={theme.ink2} /><UIText color={theme.ink2} weight="med" size={15}>Notas</UIText>
-        </Pressable>
+        </Touch>
         <View style={{ flex: 1 }} />
         {editing && text.trim() ? (
-          <Pressable onPress={() => setEditing(false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><UIText color={theme.accent} weight="semi">Concluir</UIText></Pressable>
+          <Touch onPress={() => setEditing(false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><UIText color={theme.accent} weight="semi">Concluir</UIText></Touch>
         ) : null}
         <IconButton label="Mais opções" onPress={() => setMenu(true)}><Icon name="more" color={theme.ink2} /></IconButton>
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 80 }}>
-        <Pressable onPress={() => setQuoteOpen((o) => !o)} accessibilityLabel={quoteOpen ? 'Recolher passagem' : 'Mostrar passagem completa'}
+        <Touch onPress={() => setQuoteOpen((o) => !o)} accessibilityLabel={quoteOpen ? 'Recolher passagem' : 'Mostrar passagem completa'}
           style={{ marginHorizontal: 24, marginTop: 4, paddingVertical: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <UIText size={12} weight="semi" color={theme.ink2} style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>
@@ -76,7 +77,7 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
           <Text numberOfLines={quoteOpen ? undefined : 1} style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 21, color: theme.ink3, marginTop: 5 }}>
             {noteQuote(note, state.settings.version)}
           </Text>
-        </Pressable>
+        </Touch>
         <Hairline style={{ marginHorizontal: 24 }} />
 
         <View style={{ paddingHorizontal: 24, paddingTop: 22 }}>
@@ -97,13 +98,13 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
 
       <Sheet visible={menu} onClose={() => setMenu(false)} maxHeight={0.4}>
         <Hairline />
-        <Pressable onPress={() => { setMenu(false); onOpenPassage(passage); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
+        <Touch onPress={() => { setMenu(false); onOpenPassage(passage); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
           <Icon name="open" color={theme.ink2} size={22} /><UIText size={16}>Abrir passagem na leitura</UIText>
-        </Pressable>
+        </Touch>
         <Hairline />
-        <Pressable onPress={() => { setMenu(false); setTimeout(remove, 200); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
+        <Touch onPress={() => { setMenu(false); setTimeout(remove, 200); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
           <Icon name="trash" color={theme.accent} size={22} /><UIText size={16} color={theme.accent}>Excluir nota</UIText>
-        </Pressable>
+        </Touch>
       </Sheet>
     </View>
   );

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, ScrollView, ScrollViewInstance, Share, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Platform, ScrollView, ScrollViewInstance, Share, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { Icon } from '../components/Icon';
 import { IconButton, UIText, Hairline, Sheet } from '../components/ui';
-import { PassageSheet, VersionSheet, CommentSheet } from '../components/Sheets';
+import { VersionSheet, CommentSheet } from '../components/Sheets';
+import { PassageSheet } from '../components/PassageSheet';
 import { Comfort } from '../components/Comfort';
 import { loadChapter, refLabel, verseKey, Ref } from '../data/bible';
 import { BOOKS } from '../data/books';
@@ -13,7 +15,7 @@ import { versionById } from '../data/versions';
 import { ReadWave, publishProgress } from '../geg/ui';
 import { onFocus, requestFocus, requestNotesMode, takeFocus } from '../lib/focus';
 import { TOP_PIECES, ACTION_PIECES, fixOrder } from '../lib/layout';
-import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
+import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg, tileBg } from '../theme';
 import { Dotted, webLines } from '../components/Dotted';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
@@ -227,13 +229,13 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
 
   const linkStyle = { color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline' as const };
   const commentBlock = (v: number) => (
-    <Pressable key={'c' + v} onPress={() => { setSel([v]); setSheet('comment'); }}
+    <Touch key={'c' + v} onPress={() => { setSel([v]); setSheet('comment'); }}
       style={{ backgroundColor: theme.soft, borderRadius: theme.r.md, paddingVertical: 11, paddingHorizontal: 14, marginTop: -4, marginBottom: 20 }}>
       <UIText size={12} weight="semi" style={{ marginBottom: 2 }}>Meu comentário · v. {v}</UIText>
       <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 21, color: theme.ink2 }}>
         {renderLinked(state.comments[keyOf(v)], (r) => onOpenRef(r), linkStyle)}
       </Text>
-    </Pressable>
+    </Touch>
   );
 
   const quick = state.settings.quickHighlight;
@@ -247,20 +249,21 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
   const topOff = (id: string) => !!L?.off.includes(id) || (id === 'search' && !settings.showSearch) || (id === 'tabs' && !settings.showTabs) || (id === 'aa' && !settings.showAa);
   // nome comprido e muitos botões no topo: usa a abreviação em vez de cortar
   const topIcons = topOrder.filter((id) => !['passage', 'version', 'spacer'].includes(id) && !topOff(id)).length;
-  const shortTitle = (BOOKS[tab.book].name.length + String(tab.chapter).length + 1) * 9.5 + topIcons * 46 + (topOff('version') ? 0 : 62) + 60 > winW;
+  const shortTitle = (BOOKS[tab.book].name.length + String(tab.chapter).length + 1) * 9.5 + topIcons * 46 + (topOff('version') ? 0 : 72) + 62 > winW;
+  const pill = Math.min(theme.r.md, 19);
   const renderTop = (id: string) => {
     switch (id) {
       case 'spacer': return <View key={id} style={{ flex: 1 }} />;
       case 'passage': return (
-        <Pressable key={id} onPress={() => setSheet('passage')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 10, flexShrink: 1 }} accessibilityLabel="Escolher livro e capítulo">
+        <Touch key={id} onPress={() => setSheet('passage')} hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 38, paddingLeft: 12, paddingRight: 8, borderRadius: pill, backgroundColor: tileBg(theme), flexShrink: 1 }} accessibilityLabel="Escolher livro e capítulo">
           <UIText size={17} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>{shortTitle ? BOOKS[tab.book].abbr : BOOKS[tab.book].name} {tab.chapter}</UIText>
           <Icon name="chevDown" size={16} color={theme.ink3} strokeWidth={2} />
-        </Pressable>);
+        </Touch>);
       case 'version': return (
-        <Pressable key={id} onPress={() => setSheet('version')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6 }} accessibilityLabel="Escolher versão">
+        <Touch key={id} onPress={() => setSheet('version')} hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 38, paddingLeft: 10, paddingRight: 7, borderRadius: pill, backgroundColor: tileBg(theme), marginLeft: 4 }} accessibilityLabel="Escolher versão">
           <UIText size={14} weight="med" color={theme.ink2}>{versionById(tab.version).code}</UIText>
           <Icon name="chevDown" size={14} color={theme.ink3} strokeWidth={2} />
-        </Pressable>);
+        </Touch>);
       case 'search': return <IconButton key={id} label="Buscar" onPress={onSearch}><Icon name="search" color={theme.ink2} /></IconButton>;
       case 'tabs': return (
         <IconButton key={id} label="Abas" onPress={onTabs}>
@@ -293,7 +296,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
             <UIText size={13} color={theme.ink2} style={{ marginLeft: 8 }}>{selRef}</UIText>
           </View>
         ) : (
-          <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8, gap: 2 }}>
+          <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 8, gap: 2 }}>
             {topOrder.filter((id) => id === 'spacer' || id === 'passage' || !topOff(id)).map(renderTop)}
           </View>
         )}
@@ -313,13 +316,13 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
           </View>
         ))}
         <Hairline style={{ marginTop: 6 }} />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 }}>
-          <Pressable onPress={() => goChapter(-1)} style={{ minHeight: 52, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <Icon name="chevL" size={18} color={theme.ink3} /><UIText size={14} color={theme.ink2} weight="med">{prevLabel}</UIText>
-          </Pressable>
-          <Pressable onPress={() => goChapter(1)} style={{ minHeight: 52, justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <UIText size={14} color={theme.accent} weight="semi">{nextLabel}</UIText><Icon name="chevR" size={18} color={theme.accent} />
-          </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10, paddingTop: 16 }}>
+          <Touch onPress={() => goChapter(-1)} style={{ flex: 1, minHeight: 52, paddingHorizontal: 12, borderRadius: Math.min(theme.r.md, 16), backgroundColor: tileBg(theme), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="chevL" size={18} color={theme.ink3} /><UIText size={14} color={theme.ink2} weight="med" numberOfLines={1} style={{ flexShrink: 1 }}>{prevLabel}</UIText>
+          </Touch>
+          <Touch onPress={() => goChapter(1)} style={{ flex: 1, minHeight: 52, paddingHorizontal: 12, borderRadius: Math.min(theme.r.md, 16), backgroundColor: tileBg(theme), flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+            <UIText size={14} color={theme.accent} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>{nextLabel}</UIText><Icon name="chevR" size={18} color={theme.accent} />
+          </Touch>
         </View>
       </ScrollView>
       </Animated.View>
@@ -335,24 +338,24 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 }}>
                 <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar</UIText>
                 {sel.some((v) => state.highlights[keyOf(v)] !== undefined) && (
-                  <Pressable hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
+                  <Touch hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => { dispatch({ type: 'highlight', keys: sel.map(keyOf), color: null }); setSel([]); setColorsOpen(false); }}
                     style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, borderColor: theme.line, justifyContent: 'center' }}>
                     <UIText size={12.5} weight="semi" color={theme.ink2}>Remover grifo</UIText>
-                  </Pressable>
+                  </Touch>
                 )}
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 4 }}>
                 {state.hlPalette.map((c, i) => {
                   const cur = hlCurrent === i;
                   return (
-                    <Pressable key={i} accessibilityLabel={`Grifar: ${c.name}`}
+                    <Touch key={i} accessibilityLabel={`Grifar: ${c.name}`}
                       onPress={() => { bump(); dispatch({ type: 'highlight', keys: sel.map(keyOf), color: i }); setSel([]); setColorsOpen(false); }}
-                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 8, paddingRight: 14, borderRadius: 21, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.ink : 'transparent', opacity: pressed ? 0.65 : 1 })}>
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 8, paddingRight: 14, borderRadius: 21, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.ink : 'transparent' }}>
                       <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c.color, alignItems: 'center', justifyContent: 'center' }}>
                         {cur && <Icon name="check" size={16} color={lumOf(c.color) > 0.55 ? '#1a1a1a' : '#fff'} strokeWidth={2.6} />}
                       </View>
                       <UIText size={13} weight="semi" color={theme.ink} numberOfLines={1} style={{ maxWidth: 96 }}>{c.name || 'Sem nome'}</UIText>
-                    </Pressable>
+                    </Touch>
                   );
                 })}
               </ScrollView>
@@ -371,10 +374,10 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
               };
               const [icon, label, fn, on] = defs[id];
               return (
-                <Pressable key={id} onPress={fn} accessibilityLabel={label} style={({ pressed }) => ({ flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: theme.r.md, backgroundColor: on ? theme.soft : 'transparent', opacity: pressed ? 0.5 : 1 })}>
+                <Touch key={id} onPress={fn} accessibilityLabel={label} style={{ flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: theme.r.md, backgroundColor: on ? theme.soft : 'transparent' }}>
                   <Icon name={icon} size={22} color={on ? theme.accent : theme.ink2} active={on && id === 'save'} />
                   <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink2}>{label}</UIText>
-                </Pressable>
+                </Touch>
               );
             })}
           </View>

@@ -21,6 +21,8 @@ Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro
 - Pontilhado do versículo (`components/Dotted.tsx`) é desenhado por cima; nunca alterar o texto bíblico.
 - Ajustes é uma lista curta de assuntos com o valor atual; cada um abre a própria página (`PageId` em `screens/Settings.tsx`). Opção nova entra numa página, não na lista.
 - Seletor de passagem: livro, capítulo, versículo (`versePick`); grupos e separações em `components/BookGroups.tsx`, usado também na prévia.
+- Tudo o que se toca usa `components/Touch.tsx` (nunca `Pressable` direto): realce e leve afundar na hora do toque. Peça tocável tem fundo (`tileBg`), sem borda grossa; texto solto não é botão.
+- O seletor (`components/PassageSheet.tsx`) tem a trilha Livro/Capítulo/Versículo sempre no topo, tocável.
 - Cada aba guarda o versículo do topo (`tab.at`).
 
 ## Convenções

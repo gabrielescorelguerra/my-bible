@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, UIText, Hairline } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -57,10 +58,10 @@ export function Search({ onBack, onPick }: { onBack: () => void; onPick: (r: Ref
       <Hairline />
       <ScrollView keyboardShouldPersistTaps="handled">
         {ref && (
-          <Pressable onPress={() => onPick(ref)} style={{ paddingHorizontal: 20, minHeight: 56, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: theme.line }}>
+          <Touch onPress={() => onPick(ref)} style={{ paddingHorizontal: 20, minHeight: 56, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: theme.line }}>
             <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Ir para</UIText>
             <UIText size={17} weight="semi" color={theme.accent}>{refLabel(ref.book, ref.chapter, ref.verse, ref.verseEnd)}</UIText>
-          </Pressable>
+          </Touch>
         )}
         {total > 0 && (
           <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 2 }}>
@@ -68,10 +69,10 @@ export function Search({ onBack, onPick }: { onBack: () => void; onPick: (r: Ref
           </UIText>
         )}
         {results.map((r, i) => (
-          <Pressable key={i} onPress={() => onPick({ book: r.book, chapter: r.chapter, verse: r.verse })} style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.line }}>
+          <Touch key={i} onPress={() => onPick({ book: r.book, chapter: r.chapter, verse: r.verse })} style={{ paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.line }}>
             <UIText size={13} weight="semi" color={theme.ink2}>{refLabel(r.book, r.chapter, r.verse)}</UIText>
             <UIText numberOfLines={3} style={{ fontFamily: rf.regular, fontSize: 16, lineHeight: 23, marginTop: 3 }}>{marked(r, { fontFamily: rf.semi, color: theme.accent })}</UIText>
-          </Pressable>
+          </Touch>
         ))}
         {q.trim().length >= 2 && !busy && !results.length && !ref && (
           <UIText color={theme.ink3} style={{ padding: 20 }}>Nada encontrado em {versionById(tab.version).code}. Confira a grafia ou tente uma palavra só.</UIText>

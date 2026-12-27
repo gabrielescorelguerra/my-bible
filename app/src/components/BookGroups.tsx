@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Touch } from './Touch';
 import { useStore } from '../store';
 import { Hairline, UIText } from './ui';
 import { Icon } from './Icon';
@@ -17,13 +18,13 @@ const AZ = BOOKS.map((_, i) => i).sort((a, b) => {
 });
 
 /** Os livros, agrupados e separados do jeito escolhido em Ajustes. `sample` mostra só um pedaço (prévia). */
-export function BookGroups({ current, onPick, sample = false }: { current?: number; onPick?: (i: number) => void; sample?: boolean }) {
+export function BookGroups({ current, onPick, sample = false, onCurrentY }: { current?: number; onPick?: (i: number) => void; sample?: boolean; onCurrentY?: (y: number) => void /* altura do grupo do livro atual, para abrir já nele */ }) {
   const { state, theme } = useStore();
   const { bookGroups: mode, bookSep: sep, bookStyle, bookColor, groupColors } = state.settings;
   const all = mode === 'testamento' ? GROUPS_TESTAMENT : GROUPS_DIVISION;
   const [open, setOpen] = useState<string | null>(null); // null = o grupo do livro atual
   const cell = (i: number) => <BookCell key={i} idx={i} current={i === current} onPress={onPick ? () => onPick(i) : undefined} style={bookStyle} color={bookColor} colors={groupColors} />;
-  const grid = (ids: number[], px = 12) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: px }}>{ids.map(cell)}</View>;
+  const grid = (ids: number[], px = 13) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: px }}>{ids.map(cell)}</View>;
 
   if (mode === 'az') return <View style={{ paddingTop: 8 }}>{grid(sample ? AZ.slice(0, bookStyle === 'lista' ? 3 : 8) : AZ)}</View>;
 
@@ -69,20 +70,21 @@ export function BookGroups({ current, onPick, sample = false }: { current?: numb
           body = (
             <View>
               {!(mode === 'ambos' && big) && gi > 0 && <Hairline style={{ marginHorizontal: 20 }} />}
-              <Pressable onPress={() => { tap(); setOpen(on ? '' : g.name); }} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={g.name}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+              <Touch onPress={() => { tap(); setOpen(on ? '' : g.name); }} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={g.name}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, minHeight: 56 }}>
                 {groupColors && mode !== 'testamento' && <View style={{ width: 4, height: 24, borderRadius: 2, backgroundColor: col }} />}
                 <View style={{ flex: 1 }}>
                   <UIText size={16} weight={on ? 'semi' : 'med'}>{g.name}</UIText>
                   {!on && <UIText size={12} color={theme.ink3} numberOfLines={1}>{n === 1 ? count : `${BOOKS[g.from].name} a ${BOOKS[g.to - 1].name} · ${count}`}</UIText>}
                 </View>
                 <View style={{ transform: [{ rotate: on ? '180deg' : '0deg' }] }}><Icon name="chevDown" size={18} color={theme.ink3} /></View>
-              </Pressable>
+              </Touch>
               {on && <View style={{ paddingBottom: 12 }}>{grid(ids)}</View>}
             </View>
           );
         } else body = <View><View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 }}>{label()}</View>{grid(ids)}</View>;
-        return <View key={g.name}>{big}{body}</View>;
+        const here = current !== undefined && current >= g.from && current < g.to;
+        return <View key={g.name} onLayout={here && onCurrentY ? (e) => onCurrentY(e.nativeEvent.layout.y) : undefined}>{big}{body}</View>;
       })}
     </View>
   );

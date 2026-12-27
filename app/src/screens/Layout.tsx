@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, Segmented, UIText } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -66,23 +67,23 @@ export function LayoutScreen({ onBack }: { onBack: () => void }) {
   const verses = loadChapter(tab.version, tab.book, tab.chapter).slice(0, 3);
   const progressEl = prog !== 'nenhuma' && (
     <View style={{ marginHorizontal: 10, marginVertical: 4 }}>
-      <Pressable onPress={() => dispatch({ type: 'settings', patch: { progress: 'nenhuma' }, undo: 'Barra de progresso: fora da tela' })} accessibilityLabel="Tirar barra de progresso"
-        style={({ pressed }) => ({ borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: pressed ? RED : theme.line, backgroundColor: pressed ? RED + '22' : 'transparent', paddingVertical: 2 })}>
+      <Touch onPress={() => dispatch({ type: 'settings', patch: { progress: 'nenhuma' }, undo: 'Barra de progresso: fora da tela' })} accessibilityLabel="Tirar barra de progresso"
+        style={{ borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.line, paddingVertical: 2 }}>
         <View style={{ opacity: 1 }}><ReadWave /></View>
         <View pointerEvents="none" style={{ position: 'absolute', top: -7, right: -4, width: 18, height: 18, borderRadius: 9, backgroundColor: theme.surface, borderWidth: 1.5, borderColor: RED, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={11} color={RED} strokeWidth={2.6} /></View>
-      </Pressable>
-      <Pressable onPress={() => dispatch({ type: 'settings', patch: { progressPos: s.progressPos === 'topo' ? 'rodape' : 'topo' } })} hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 4, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      </Touch>
+      <Touch onPress={() => dispatch({ type: 'settings', patch: { progressPos: s.progressPos === 'topo' ? 'rodape' : 'topo' } })} hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 4, minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <UIText size={11.5} weight="semi" color={theme.accent}>{s.progressPos === 'topo' ? 'Mover para baixo' : 'Mover para cima'}</UIText>
-      </Pressable>
+      </Touch>
     </View>
   );
 
   const Add = ({ label, icon, onPress }: { label: string; icon?: any; onPress: () => void }) => (
-    <Pressable onPress={onPress} accessibilityLabel={`Adicionar ${label}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 19, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.accent, backgroundColor: pressed ? theme.soft : 'transparent' })}>
+    <Touch onPress={onPress} accessibilityLabel={`Adicionar ${label}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 19, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.accent, backgroundColor: 'transparent' }}>
       <UIText size={15} weight="semi" color={theme.accent}>+</UIText>
       {icon ? <Icon name={icon} size={16} color={theme.ink2} /> : null}
       <UIText size={13} weight="med" color={theme.ink2}>{label}</UIText>
-    </Pressable>
+    </Touch>
   );
   const Label = ({ children }: { children: React.ReactNode }) => <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 22, paddingBottom: 8 }}>{children}</UIText>;
 
@@ -92,9 +93,9 @@ export function LayoutScreen({ onBack }: { onBack: () => void }) {
       <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 8 }}>
         <IconButton label="Voltar" onPress={onBack}><Icon name="back" color={theme.ink} /></IconButton>
         <UIText size={17} weight="semi" style={{ flex: 1, marginLeft: 4 }}>Organizar tela</UIText>
-        <Pressable onPress={() => dispatch({ type: 'settings', patch: { layout: DEFAULT_LAYOUT, showSearch: true, showTabs: true, showAa: true, progress: 'auto', progressPos: 'topo' }, undo: 'Tela restaurada' })} hitSlop={8} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+        <Touch onPress={() => dispatch({ type: 'settings', patch: { layout: DEFAULT_LAYOUT, showSearch: true, showTabs: true, showAa: true, progress: 'auto', progressPos: 'topo' }, undo: 'Tela restaurada' })} hitSlop={8} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
           <UIText size={14} weight="med" color={theme.ink2}>Restaurar</UIText>
-        </Pressable>
+        </Touch>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingBottom: 12, lineHeight: 19 }}>

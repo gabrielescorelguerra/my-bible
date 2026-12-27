@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, UIText, Hairline } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -31,9 +32,9 @@ export function Compare({ book, chapter, verse: v0, onBack }: { book: number; ch
         {VERSIONS.map((v) => {
           const on = active.includes(v.id);
           return (
-            <Pressable key={v.id} onPress={() => toggle(v.id)} hitSlop={8} accessibilityLabel={`${on ? 'Ocultar' : 'Mostrar'} ${v.name}`}>
+            <Touch key={v.id} onPress={() => toggle(v.id)} hitSlop={8} accessibilityLabel={`${on ? 'Ocultar' : 'Mostrar'} ${v.name}`}>
               <UIText size={14} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink3}>{v.code}</UIText>
-            </Pressable>
+            </Touch>
           );
         })}
       </View>
