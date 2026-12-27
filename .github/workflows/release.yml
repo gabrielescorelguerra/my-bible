@@ -1,7 +1,7 @@
 name: Release APK
 
 # Publica uma release com o .apk anexado (é o que a sua loja de apps procura).
-# Uso: git tag v0.6.0 && git push origin v0.6.0   (ou rode manualmente em Actions, informando a tag)
+# Uso: git tag v0.6.0 && git push origin v0.6.0   (ou em Actions > Release APK > Run workflow, informando a tag: ela é criada junto com a release)
 on:
   push:
     tags: ['v*']
@@ -21,8 +21,6 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
