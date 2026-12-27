@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useStore } from '../store';
+import { legible } from '../theme';
 import { UIText } from './ui';
 import { usePresence, shift } from '../lib/anim';
 import { tap } from '../lib/haptics';
@@ -24,15 +25,9 @@ export function UndoToast() {
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.ink, borderRadius: theme.r.md, paddingLeft: 16, paddingRight: 4, minHeight: 48 }}>
         <UIText style={{ flex: 1 }} size={14} weight="med" color={theme.bg}>{cur.label}</UIText>
         <Pressable onPress={() => { tap(); dispatch({ type: 'undo' }); }} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }} accessibilityLabel="Desfazer">
-          <UIText size={14} weight="semi" color={theme.dark ? theme.accent : theme.accent === theme.ink ? theme.bg : lighten(theme.accent)}>Desfazer</UIText>
+          <UIText size={14} weight="semi" color={legible(theme.accent, { bg: theme.ink, ink: theme.bg }, 4.5)}>Desfazer</UIText>
         </Pressable>
       </View>
     </Animated.View>
   );
 }
-const lighten = (hex: string) => {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
-  const n = parseInt(hex.slice(1), 16);
-  const c = (s: number) => Math.round(((n >> s) & 255) * 0.45 + 255 * 0.55);
-  return '#' + [16, 8, 0].map((s) => c(s).toString(16).padStart(2, '0')).join('');
-};

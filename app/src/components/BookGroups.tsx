@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { Hairline, UIText } from './ui';
 import { Icon } from './Icon';
 import { BookCell, mix } from './BookCell';
-import { BOOKS, BookGroup, DIVISION_COLORS, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
+import { BOOKS, BookGroup, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
 import type { Appearance } from '../presets';
 import { tap } from '../lib/haptics';
 
@@ -33,8 +33,7 @@ export function BookGroups({ current, onPick, sample = false }: { current?: numb
   return (
     <View>
       {groups.map((g, gi) => {
-        const c = DIVISION_COLORS[divisionOf(g.from)];
-        const col = groupColors && mode !== 'testamento' ? (theme.dark ? c[1] : c[0]) : theme.ink2;
+        const col = groupColors && mode !== 'testamento' ? theme.cats[divisionOf(g.from)] : theme.ink2;
         const n = g.to - g.from;
         const ids = Array.from({ length: sample ? Math.min(n, bookStyle === 'grade' ? 4 : 2) : n }, (_, i) => g.from + i);
         const count = n === 1 ? '1 livro' : `${n} livros`;

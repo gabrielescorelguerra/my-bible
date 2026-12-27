@@ -1,5 +1,5 @@
 import { criarTema, type Perfil } from '@geg-labs/core';
-import type { Theme } from '../theme';
+import { isBaseTheme, type Theme } from '../theme';
 
 /** Estilos de interface: o Clássico é o visual original; os demais vêm do GEG Labs Design System (perfil v2). */
 export type StyleId = 'classico' | 'ritmo' | 'sobrio' | 'expressivo';
@@ -69,7 +69,10 @@ const mix = (a: string, b: string, w: number) => {
 
 export interface GegResult { theme: Omit<Theme, 'r'> & { r: Theme['r'] }; motion: { k: number; shift: number; spring: boolean }; cobrinha: { opacidade: number; cor: string; posicao: string }; reduced: boolean }
 
-/** Tema do app a partir de um estilo GEG. `dark` vem do tema claro/escuro escolhido. */
+/**
+ * Tema do app a partir de um estilo GEG. Com Claro/Escuro, todas as cores vêm do design system.
+ * Com um tema próprio (Papel, Nord…), as cores são as do tema e o estilo dá forma, fonte e movimento.
+ */
 export function temaGeg(id: StyleId, dark: boolean, marca: string | undefined, reduzido: boolean, base: Omit<Theme, 'r'>): GegResult | null {
   const perfil = perfilDoEstilo(id, marca);
   if (!perfil) return null;
@@ -79,7 +82,7 @@ export function temaGeg(id: StyleId, dark: boolean, marca: string | undefined, r
   const r = { reto: { sm: 4, md: 8, lg: 14 }, equilibrado: { sm: 8, md: 14, lg: 22 }, suave: { sm: 12, md: 20, lg: 28 } }[t.perfil.forma.raio];
   const m = t.movimento;
   return {
-    theme: {
+    theme: !isBaseTheme(base.id) ? { ...base, accent: marca ?? base.accent, r } : {
       ...base, id: dark ? 'escuro' : 'claro', name: dark ? 'Escuro' : 'Claro', dark,
       bg: c.fundo, surface: c.superficie, ink: c.texto, ink2: c['texto-2'], ink3: mix(c['texto-2'], c.fundo, dark ? 0.72 : 0.88), line: c.contorno,
       accent: dark ? c.primaria : c['primaria-texto'] ?? c.primaria, soft, scrim: dark ? 'rgba(0,0,0,0.6)' : 'rgba(24,18,12,0.34)', r, // o véu do pacote vem num formato de cor que o React Native não lê

@@ -1,4 +1,4 @@
-import { CornersId, LineHeightId, ReadFontId, ThemeId } from './theme';
+import { CatScheme, CornersId, LineHeightId, ReadFontId, ThemeId } from './theme';
 
 /** Tudo que muda a aparência e pode ser guardado num preset. */
 import type { StyleId } from './geg/estilos';
@@ -20,6 +20,8 @@ export interface Appearance {
   showAa: boolean;
   groupColors: boolean; // cores nas divisões dos livros
   bookGroups: 'divisao' | 'testamento' | 'ambos' | 'az'; // como os livros são agrupados no seletor
+  catScheme: CatScheme; // paleta das divisões dos livros
+  catColors: Record<string, string>; // cores próprias: índice da divisão -> cor
   bookSep: 'titulo' | 'linha' | 'faixa' | 'quadro' | 'abre'; // como um grupo se separa do outro
   navMode: 'todos' | 'ativo'; // rótulos da barra inferior: em todas as abas ou só na atual
   progress: 'auto' | 'onda' | 'linha' | 'nenhuma'; // barra de progresso de leitura (auto = a do estilo)
@@ -33,13 +35,13 @@ export interface Appearance {
 }
 
 export const APPEARANCE_KEYS: (keyof Appearance)[] = [
-  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors', 'navMode', 'progress', 'progressPos', 'bookStyle', 'bookColor', 'bookSep', 'verseMark', 'verseLayout', 'weight', 'hlStrength',
+  'style', 'theme', 'accent', 'corners', 'readFont', 'fontSize', 'lineHeight', 'margins', 'align', 'verseNums', 'navLabels', 'showSearch', 'showTabs', 'showAa', 'bookGroups', 'groupColors', 'navMode', 'progress', 'progressPos', 'bookStyle', 'bookColor', 'bookSep', 'catScheme', 'catColors', 'verseMark', 'verseLayout', 'weight', 'hlStrength',
 ];
 
 export const DEFAULT_APPEARANCE: Appearance = {
   style: 'classico', theme: 'claro', accent: 'tema', groupColors: true, corners: 'suave', readFont: 'literata', fontSize: 19, lineHeight: 'normal',
   margins: 'normal', align: 'esquerda', verseNums: 'sobrescrito', navLabels: true, showSearch: true, showTabs: true, showAa: true, bookGroups: 'divisao',
-  navMode: 'todos', progress: 'auto', progressPos: 'topo', bookStyle: 'colunas', bookColor: 'barra', bookSep: 'titulo', verseMark: 'pontilhado', verseLayout: 'paragrafo', weight: 'normal', hlStrength: 'normal',
+  navMode: 'todos', progress: 'auto', progressPos: 'topo', bookStyle: 'colunas', bookColor: 'barra', bookSep: 'titulo', catScheme: 'tema', catColors: {}, verseMark: 'pontilhado', verseLayout: 'paragrafo', weight: 'normal', hlStrength: 'normal',
 };
 
 export interface Preset { id: string; name: string; hint: string; appearance: Appearance; builtin?: boolean }
@@ -65,7 +67,11 @@ export const BUILTIN_PRESETS: Preset[] = [
     appearance: mk({ style: 'sobrio', readFont: 'source', fontSize: 18, lineHeight: 'justo' }) },
   { id: 'expressivo', name: 'GEG · Expressivo', hint: 'Verde, cantos redondos, molas', builtin: true,
     appearance: mk({ style: 'expressivo', readFont: 'crimson', fontSize: 20, lineHeight: 'amplo' }) },
+  { id: 'cafenoite', name: 'Café à noite', hint: 'Marrom escuro, calmo, Lora', builtin: true, appearance: mk({ style: 'ritmo', theme: 'cafe', readFont: 'lora', lineHeight: 'amplo' }) },
+  { id: 'amanhecer', name: 'Amanhecer', hint: 'Rosado claro, EB Garamond', builtin: true, appearance: mk({ style: 'ritmo', theme: 'amanhecer', readFont: 'garamond', fontSize: 21 }) },
+  { id: 'meianoite', name: 'Meia-noite', hint: 'Azul profundo, reto e nítido', builtin: true, appearance: mk({ style: 'sobrio', theme: 'meianoite', readFont: 'source' }) },
+  { id: 'mata', name: 'Mata', hint: 'Verde escuro, cantos redondos', builtin: true, appearance: mk({ style: 'expressivo', theme: 'mata', readFont: 'crimson', fontSize: 20 }) },
 ];
 
-export const sameAppearance = (a: Appearance, b: Appearance) => { const x = { ...DEFAULT_APPEARANCE, ...a }, y = { ...DEFAULT_APPEARANCE, ...b }; return APPEARANCE_KEYS.every((k) => x[k] === y[k]); };
+export const sameAppearance = (a: Appearance, b: Appearance) => { const x = { ...DEFAULT_APPEARANCE, ...a }, y = { ...DEFAULT_APPEARANCE, ...b }; return APPEARANCE_KEYS.every((k) => JSON.stringify(x[k]) === JSON.stringify(y[k])); };
 export const pickAppearance = (s: Appearance): Appearance => Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, s[k]])) as unknown as Appearance;

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo } from 'react-native';
-import { THEMES, Theme, ACCENTS, RADII, FONT, HL } from './theme';
+import { THEMES, Theme, ACCENTS, RADII, FONT, HL, resolveCats } from './theme';
 import { STYLES, StyleInfo, temaGeg, GegResult } from './geg/estilos';
 import { setMotion } from './lib/anim';
 import { Appearance, DEFAULT_APPEARANCE, Preset, pickAppearance } from './presets';
@@ -222,7 +222,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const hex = /^#[0-9a-f]{6}$/i.test(state.settings.accent);
     const marca = hex ? state.settings.accent : ac ? (base.dark ? ac.dark : ac.light) : undefined;
     const geg = temaGeg(style.id, base.dark, marca, reduced, base);
-    const theme: Theme = geg ? geg.theme : { ...base, accent: marca ?? base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
+    const colored: Theme = geg ? geg.theme : { ...base, accent: marca ?? base.accent, r: RADII[state.settings.corners] ?? RADII.suave };
+    const theme: Theme = { ...colored, cats: resolveCats(colored, state.settings.catScheme, state.settings.catColors) };
     // movimento e fonte de interface seguem o estilo (módulos lidos pelos componentes)
     setMotion({ k: geg?.motion.k ?? 1, shift: geg?.motion.shift ?? 1, spring: geg?.motion.spring ?? false, reduced });
     const ui = style.uiFont === 'jakarta' ? ['PlusJakartaSans_500Medium', 'PlusJakartaSans_600SemiBold', 'PlusJakartaSans_700Bold', 'PlusJakartaSans_800ExtraBold'] : ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold'];

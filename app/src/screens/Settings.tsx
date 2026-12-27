@@ -7,13 +7,14 @@ import { VersionSheet } from '../components/Sheets';
 import { Icon, IconName } from '../components/Icon';
 import { BookGroups, GROUP_MODES } from '../components/BookGroups';
 import { versionById } from '../data/versions';
-import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId, hlBg } from '../theme';
+import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, THEME_IDS, ThemeId, hlBg, CAT_SCHEMES, legible, resolveCats } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
 import { shift, usePresence } from '../lib/anim';
 import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
 import { Snake } from '../geg/ui';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
+import { BOOKS, GROUPS_DIVISION } from '../data/books';
 import { BookColor, BookStyle } from '../components/BookCell';
 
 const MARGINS = { estreita: 16, normal: 24, larga: 36 } as const;
@@ -35,6 +36,31 @@ function Row({ title, hint, children, stack = false }: { title: string; hint?: s
 function Section({ title }: { title: string }) {
   const { theme } = useStore();
   return <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 }}>{title}</UIText>;
+}
+
+/** Um tema em miniatura: fundo, texto, destaque e as cores dos livros. */
+function ThemeTile({ id }: { id: ThemeId }) {
+  const { state, dispatch, theme } = useStore();
+  const s = state.settings;
+  const base = THEMES[id];
+  const t = temaGeg(s.style, base.dark, undefined, false, base)?.theme ?? base; // Claro e Escuro mudam com o estilo
+  const on = s.theme === id;
+  return (
+    <View style={{ width: '33.33%', padding: 6 }}>
+      <Pressable onPress={() => dispatch({ type: 'settings', patch: { theme: id } })} accessibilityRole="button" accessibilityLabel={`Tema ${base.name}`} accessibilityState={{ selected: on }} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ height: 84, borderRadius: Math.min(theme.r.md, 14), backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 9 : 10, justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ fontFamily: READ_FONTS[s.readFont].regular, fontSize: 21, lineHeight: 28, color: t.ink }}>Aa</Text>
+            {on ? <Icon name="check" size={18} color={t.accent} strokeWidth={2.4} /> : <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: t.accent }} />}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            {[0, 1, 4, 3, 6, 2, 5].map((i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: base.cats[i] }} />)}
+          </View>
+        </View>
+        <UIText size={12.5} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2} numberOfLines={1} style={{ marginTop: 5, marginBottom: 4, textAlign: 'center' }}>{base.name}</UIText>
+      </Pressable>
+    </View>
+  );
 }
 
 /** Prévia ao vivo: mostra como o texto fica com as escolhas atuais. */
@@ -108,8 +134,8 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   );
 }
 
-type PageId = 'estilo' | 'cores' | 'texto' | 'versiculos' | 'livros' | 'grifos' | 'fala' | 'app';
-const TITLES: Record<PageId, string> = { estilo: 'Estilo e presets', cores: 'Cores', texto: 'Texto', versiculos: 'Versículos', livros: 'Seletor de livros', grifos: 'Grifos', fala: 'Ouvir versículos', app: 'Celular e sobre' };
+type PageId = 'estilo' | 'cores' | 'texto' | 'versiculos' | 'livros' | 'categorias' | 'grifos' | 'fala' | 'app';
+const TITLES: Record<PageId, string> = { estilo: 'Estilo e presets', cores: 'Cores', texto: 'Texto', versiculos: 'Versículos', livros: 'Seletor de livros', categorias: 'Cores dos livros', grifos: 'Grifos', fala: 'Ouvir versículos', app: 'Celular e sobre' };
 /** Páginas em que a prévia do texto ajuda a decidir. */
 const WITH_PREVIEW: PageId[] = ['estilo', 'cores', 'texto', 'versiculos', 'grifos'];
 
@@ -139,10 +165,13 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
   // página aberta; a última fica guardada para a animação de saída
   const [page, setPage] = useState<PageId | null>(null);
+  const [from, setFrom] = useState<PageId | null>(null); // página que abriu esta (para voltar a ela)
+  const [catEdit, setCatEdit] = useState<number | null>(null);
+  const goBack = () => { setPage(from); setFrom(null); };
   const shown = useRef<PageId>('estilo');
   if (page) shown.current = page;
   const pg = usePresence(page !== null, 260, 190);
-  backRef.current = page ? () => { setPage(null); return true; } : null;
+  backRef.current = page ? () => { goBack(); return true; } : null;
   const P = shown.current;
 
   const joined = (a: (string | false)[]) => a.filter(Boolean).join(' · ');
@@ -152,6 +181,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
     { title: 'Aparência', items: [
       open('estilo', 'style', joined([STYLES[s.style].name, matched ? `preset ${matched.name}` : 'personalizado'])),
       open('cores', 'palette', joined([THEMES[s.theme].name, s.accent === 'tema' ? 'cor do tema' : ACCENTS[s.accent]?.name ?? 'cor própria'])),
+      open('categorias', 'shelf', !s.groupColors ? 'Sem cor' : joined([CAT_SCHEMES.find((c) => c.id === s.catScheme)!.name, Object.keys(s.catColors).length > 0 && `${Object.keys(s.catColors).length} suas`])),
     ] },
     { title: 'Leitura', items: [
       open('texto', 'type', joined([READ_FONTS[s.readFont].name, `tamanho ${s.fontSize}`])),
@@ -161,7 +191,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
     ] },
     { title: 'Navegação', items: [
       { icon: 'layout', title: 'Organizar tela', value: 'Tirar, colocar e mudar botões de lugar', go: onLayout },
-      open('livros', 'shelf', joined([GROUP_MODES.find((g) => g.id === s.bookGroups)!.label, { colunas: 'colunas', lista: 'lista', grade: 'grade', blocos: 'blocos' }[s.bookStyle]])),
+      open('livros', 'rows', joined([GROUP_MODES.find((g) => g.id === s.bookGroups)!.label, { colunas: 'colunas', lista: 'lista', grade: 'grade', blocos: 'blocos' }[s.bookStyle]])),
     ] },
     { title: 'Mais', items: [
       open('fala', 'mic', s.listen ? 'Ligado' : 'Desligado'),
@@ -197,11 +227,11 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
       {pg.mounted && (
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg, opacity: pg.v, transform: [{ translateX: pg.v.interpolate({ inputRange: [0, 1], outputRange: [shift(44), 0] }) }] }]}>
         <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20 }}>
-          <IconButton label="Voltar aos ajustes" onPress={() => setPage(null)}><Icon name="back" color={theme.ink} /></IconButton>
+          <IconButton label={from ? `Voltar a ${TITLES[from]}` : 'Voltar aos ajustes'} onPress={goBack}><Icon name="back" color={theme.ink} /></IconButton>
           <UIText size={17} weight="semi" style={{ marginLeft: 4 }}>{TITLES[P]}</UIText>
         </View>
         {WITH_PREVIEW.includes(P) && <Preview />}
-        {P === 'livros' && (
+        {(P === 'livros' || P === 'categorias') && (
         <View style={{ marginHorizontal: 20, marginTop: 8, borderRadius: Math.min(theme.r.md, 14), borderWidth: 1, borderColor: theme.line, paddingBottom: 12, overflow: 'hidden' }}>
           <BookGroups sample current={s.bookGroups === 'testamento' ? 0 : 27} />
         </View>
@@ -221,7 +251,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             const on = s.style === id;
             const uiFam = st.uiFont === 'jakarta' ? 'PlusJakartaSans_700Bold' : 'Inter_700Bold';
             return (
-              <Pressable key={id} onPress={() => set({ style: id, ...(id !== 'classico' && !['claro', 'escuro'].includes(s.theme) ? { theme: dark ? 'escuro' : 'claro' } : {}) })} accessibilityLabel={`Estilo ${st.name}`}
+              <Pressable key={id} onPress={() => set({ style: id })} accessibilityLabel={`Estilo ${st.name}`}
                 style={{ width: 156, borderRadius: theme.r.md, backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: 12, gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ fontFamily: uiFam, fontSize: 15, color: t.ink }}>{st.name}</Text>
@@ -283,23 +313,15 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         )}
         </>)}
         {P === 'cores' && (<>
-        <Row title="Tema" stack>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-            {(Object.keys(THEMES) as ThemeId[]).filter((id) => s.style === 'classico' || id === 'claro' || id === 'escuro').map((id) => {
-              const t = THEMES[id];
-              const on = s.theme === id;
-              return (
-                <Pressable key={id} onPress={() => set({ theme: id })} accessibilityLabel={`Tema ${t.name}`} style={{ width: 70, alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 52, height: 52, borderRadius: theme.r.md, backgroundColor: t.bg, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: READ_FONTS.literata.regular, fontSize: 19, color: t.ink }}>Aa</Text>
-                  </View>
-                  <UIText size={11.5} weight={on ? 'semi' : 'regular'} color={on ? theme.ink : theme.ink2} numberOfLines={1}>{t.name}</UIText>
-                </Pressable>
-              );
-            })}
+        {([['Temas claros', false], ['Temas escuros', true]] as const).map(([title, dark]) => (
+          <View key={title}>
+            <Section title={title} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 6 }}>
+              {THEME_IDS.filter((id) => THEMES[id].dark === dark).map((id) => <ThemeTile key={id} id={id} />)}
+            </View>
           </View>
-        </Row>
-        <Hairline />
+        ))}
+        <Section title="Destaque" />
         <Row title="Cor de destaque" hint="Usada em links, itens ativos e ações" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
             <Pressable onPress={() => set({ accent: 'tema' })} accessibilityLabel="Cor do tema" hitSlop={4}
@@ -398,7 +420,20 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             ))}
           </View>
         </Row>
-        <Row title="Cor das divisões" hint="Como a cor de cada divisão aparece nos livros" stack>
+        <Hairline />
+        <Pressable onPress={() => { setFrom('livros'); setPage('categorias'); }} accessibilityRole="button" accessibilityLabel="Cores dos livros" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+          <UIText size={15}>Cores dos livros</UIText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {s.groupColors ? theme.cats.map((c, i) => <View key={i} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c }} />) : <UIText size={13} color={theme.ink3}>Sem cor</UIText>}
+            <Icon name="chevR" size={18} color={theme.ink3} />
+          </View>
+        </Pressable>
+        <Hairline />
+        <Section title="Ao escolher" />
+        <Row title="Escolher o versículo" hint="Depois do capítulo, toque num versículo e ele abre no centro da tela">{sw(s.versePick, (v) => set({ versePick: v }))}</Row>
+        </>)}
+        {P === 'categorias' && (<>
+        <Row title="Onde a cor aparece" stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip on={!s.groupColors} label="Sem cor" onPress={() => set({ groupColors: false })} />
             {([['barra', 'Barra'], ['ponto', 'Ponto'], ['fundo', 'Fundo'], ['texto', 'Texto'], ['contorno', 'Contorno']] as [BookColor, string][]).map(([id, label]) => (
@@ -406,8 +441,53 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             ))}
           </View>
         </Row>
-        <Section title="Ao escolher" />
-        <Row title="Escolher o versículo" hint="Depois do capítulo, toque num versículo e ele abre no centro da tela">{sw(s.versePick, (v) => set({ versePick: v }))}</Row>
+        {s.groupColors && (<>
+        <Section title="Paleta" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 6 }}>
+          {CAT_SCHEMES.map((c) => {
+            const on = s.catScheme === c.id;
+            const cols = resolveCats({ ...theme, cats: THEMES[s.theme].cats }, c.id);
+            return (
+              <View key={c.id} style={{ width: '50%', padding: 6 }}>
+                <Pressable onPress={() => set({ catScheme: c.id })} accessibilityRole="button" accessibilityLabel={`Paleta ${c.name}`} accessibilityState={{ selected: on }}
+                  style={({ pressed }) => ({ borderRadius: Math.min(theme.r.md, 14), borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 11 : 12, gap: 10, opacity: pressed ? 0.7 : 1 })}>
+                  <View style={{ flexDirection: 'row', height: 18, borderRadius: 5, overflow: 'hidden' }}>{cols.map((x, i) => <View key={i} style={{ flex: 1, backgroundColor: x }} />)}</View>
+                  <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{c.name}</UIText>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+        <Section title="Cor de cada divisão" />
+        <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 6, lineHeight: 17 }}>Toque para escolher a sua. Ela vale em todos os temas, clareando ou escurecendo só o necessário para dar para ler.</UIText>
+        {GROUPS_DIVISION.map((g, i) => {
+          const own = s.catColors[i];
+          return (
+            <View key={g.name}>
+              {i > 0 && <Hairline style={{ marginLeft: 64 }} />}
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 8 }}>
+                <Pressable onPress={() => setCatEdit(i)} accessibilityRole="button" accessibilityLabel={`Mudar cor de ${g.name}`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, paddingLeft: 20, minHeight: 56, opacity: pressed ? 0.6 : 1 })}>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: theme.cats[i] }} />
+                  <View style={{ flex: 1 }}>
+                    <UIText size={15}>{g.name}</UIText>
+                    <UIText size={12} color={theme.ink3} numberOfLines={1}>{own ? 'Cor sua' : 'Da paleta'}</UIText>
+                  </View>
+                </Pressable>
+                {own && (
+                  <Pressable onPress={() => { const { [i]: _, ...rest } = s.catColors; set({ catColors: rest }); }} accessibilityLabel={`Voltar ${g.name} à paleta`} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+                    <UIText size={13} weight="semi" color={theme.accent}>Voltar à paleta</UIText>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          );
+        })}
+        {Object.keys(s.catColors).length > 1 && (
+          <Pressable onPress={() => dispatch({ type: 'settings', patch: { catColors: {} }, undo: 'Cores suas removidas' })} style={{ paddingHorizontal: 20, minHeight: 52, justifyContent: 'center' }}>
+            <UIText size={14} weight="semi" color={theme.accent}>Voltar todas à paleta</UIText>
+          </Pressable>
+        )}
+        </>)}
         </>)}
         {P === 'grifos' && (<>
         <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
@@ -463,7 +543,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.9.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.10.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
         </>)}
         </ScrollView>
@@ -472,6 +552,9 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
       <FontSheet visible={fontOpen} onClose={() => setFontOpen(false)} />
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />
+      <ColorSheet visible={catEdit !== null} onClose={() => setCatEdit(null)} initial={catEdit !== null ? s.catColors[catEdit] ?? theme.cats[catEdit] : '#B4532A'} title={catEdit !== null ? `Cor de ${GROUPS_DIVISION[catEdit].name}` : 'Cor'}
+        preview={(h) => <UIText size={14} weight="semi" color={legible(h, theme, 3)}>{BOOKS[GROUPS_DIVISION[catEdit ?? 0].from].name}</UIText>}
+        onApply={(h) => { if (catEdit !== null) set({ catColors: { ...s.catColors, [catEdit]: h } }); }} />
       <ColorSheet visible={custom} onClose={() => setCustom(false)} initial={hex} title="Cor personalizada" onApply={(h) => set({ accent: h })} />
       <ColorSheet visible={hlEdit !== null} onClose={() => setHlEdit(null)} initial={hlEdit !== null && hlEdit >= 0 ? state.hlPalette[hlEdit]?.color ?? '#F2C94C' : '#F2C94C'} title="Cor do grifo"
         preview={(h) => <Text style={{ backgroundColor: hlBg(h, theme), color: theme.ink, fontFamily: FONT.sans, fontSize: 15, paddingHorizontal: 4 }}>texto grifado</Text>}

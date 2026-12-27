@@ -210,7 +210,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
     const saved = state.saved[keyOf(v)] !== undefined;
     const mark = settings.verseMark;
     const body = verses[v - 1];
-    const numColor = saved ? theme.accent : theme.ink3;
+    const numColor = saved ? theme.accent : hlIdx !== undefined ? theme.ink : theme.ink3;
     return (
       <Text key={v} onPress={() => toggle(v)} suppressHighlighting
         style={{

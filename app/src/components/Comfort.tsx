@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useStore } from '../store';
 import { UIText, Segmented, Hairline } from './ui';
-import { THEMES, ThemeId, READ_FONTS, ReadFontId, LineHeightId } from '../theme';
+import { THEMES, THEME_IDS, READ_FONTS, ReadFontId, LineHeightId } from '../theme';
 import { Icon } from './Icon';
 
 /** Controles de conforto de leitura: usados no painel "Aa" e em Ajustes. */
@@ -11,6 +11,8 @@ export function Comfort({ showFont = true, onLayout }: { showFont?: boolean; onL
   const s = state.settings;
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
   const row = { paddingVertical: 14, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, minHeight: 56 };
+  // o tema atual vem primeiro ao abrir; escolher outro não muda a ordem
+  const [order] = useState(() => [s.theme, ...THEME_IDS.filter((id) => id !== s.theme)]);
   return (
     <View style={{ paddingHorizontal: 20 }}>
       <View style={row}>
@@ -34,13 +36,15 @@ export function Comfort({ showFont = true, onLayout }: { showFont?: boolean; onL
       <Hairline />
       <View style={row}>
         <UIText color={theme.ink2} size={14}>Tema</UIText>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
-          {(Object.keys(THEMES) as ThemeId[]).filter((id) => s.style === 'classico' || id === 'claro' || id === 'escuro').map((id) => (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1, marginLeft: 16 }} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
+          {order.map((id) => (
             <Pressable key={id} onPress={() => set({ theme: id })} accessibilityLabel={`Tema ${THEMES[id].name}`} hitSlop={6}
-              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: THEMES[id].bg, borderWidth: 1, borderColor: theme.line,
-                ...(s.theme === id ? { borderWidth: 2, borderColor: theme.accent } : {}) }} />
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: THEMES[id].bg, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center',
+                ...(s.theme === id ? { borderWidth: 2, borderColor: theme.accent } : {}) }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: THEMES[id].accent }} />
+            </Pressable>
           ))}
-        </View>
+        </ScrollView>
       </View>
       {showFont && (<>
         <Hairline />

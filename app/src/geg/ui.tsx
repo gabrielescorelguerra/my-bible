@@ -3,13 +3,15 @@ import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { GegProvider, ProgressoOnda, Cobrinha } from '@geg-labs/native';
 import { useStore } from '../store';
+import { isBaseTheme } from '../theme';
 import { perfilDoEstilo } from './estilos';
 
 /** Liga os componentes do GEG (cobrinha, onda) ao perfil do estilo escolhido. No Clássico não há perfil: usa o padrão. */
 export function GegBridge({ children }: { children: React.ReactNode }) {
   const { state, theme } = useStore();
   const s = state.settings;
-  const hex = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : undefined;
+  // cor escolhida ou tema próprio: a cobrinha e a onda acompanham
+  const hex = s.accent !== 'tema' || !isBaseTheme(s.theme) ? theme.accent : undefined;
   const perfil = React.useMemo(() => perfilDoEstilo(s.style, hex), [s.style, hex]);
   return <GegProvider perfil={perfil} tema={theme.dark ? 'escuro' : 'claro'}>{children}</GegProvider>;
 }

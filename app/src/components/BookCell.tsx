@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useStore } from '../store';
 import { UIText } from './ui';
-import { BOOKS, DIVISION_COLORS, divisionOf } from '../data/books';
+import { BOOKS, divisionOf } from '../data/books';
 
 export type BookStyle = 'colunas' | 'lista' | 'grade' | 'blocos';
 export type BookColor = 'barra' | 'ponto' | 'fundo' | 'texto' | 'contorno';
@@ -20,8 +20,7 @@ export const CELL_WIDTH: Record<BookStyle, string> = { colunas: '50%', lista: '1
 /** Um livro no seletor. O jeito de listar (bookStyle) e de colorir (bookColor) vêm de Ajustes. */
 export function BookCell({ idx, current, onPress, style: st, color: cm, colors }: { idx: number; current?: boolean; onPress?: () => void; style: BookStyle; color: BookColor; colors: boolean }) {
   const { theme } = useStore();
-  const c = DIVISION_COLORS[divisionOf(idx)];
-  const col = theme.dark ? c[1] : c[0];
+  const col = theme.cats[divisionOf(idx)];
   const b = BOOKS[idx];
   const eff: BookColor | null = !colors ? null : st === 'blocos' && cm !== 'contorno' ? 'fundo' : cm;
   const tint = eff === 'fundo' ? mix(col, theme.bg, theme.dark ? 0.26 : 0.16) : undefined;

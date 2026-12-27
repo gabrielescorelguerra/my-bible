@@ -10,7 +10,8 @@ O que evita: painéis e cartões, cobrinha espalhada (só atrás de títulos e n
 Diferenças em relação ao guia: o estilo **Clássico** (padrão) é anterior ao design system e continua disponível; navegação, abas e seletor são do produto (não usam `Estrutura` nem `NavegacaoInferior`); as cores dos grifos são do usuário, não papéis do sistema.
 
 Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro, reto, movimento preciso), Expressivo (verde, cantos redondos, molas).
-- Tema do app nos estilos GEG vem de `criarTema(perfil, modo)`; só claro/escuro.
+- Nos estilos GEG, Claro e Escuro vêm de `criarTema(perfil, modo)`. Os outros temas (`THEMES` em `src/theme.ts`) valem em qualquer estilo: as cores são do tema; forma, fonte e movimento, do estilo.
+- Cores das divisões dos livros: `theme.cats`, resolvidas em `resolveCats` (paleta + cores próprias do usuário, ajustadas ao fundo por `legible`). Todo tema novo precisa das 9.
 - Movimento: `app/src/lib/anim.ts` (`dur`, `shift`, `enter`) segue o perfil de movimento e respeita movimento reduzido do sistema.
 - Cor só por papel nos estilos GEG; a cor de destaque escolhida em Ajustes vira `marca.primaria` e gera todos os papéis.
 
