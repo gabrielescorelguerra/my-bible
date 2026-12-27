@@ -28,12 +28,13 @@ export function Hairline({ style }: { style?: ViewStyle }) {
 }
 
 /** Sheet inferior: entra deslizando, fecha tocando fora ou arrastando a alça para baixo. */
-export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible: boolean; onClose: () => void; children: React.ReactNode; maxHeight?: number }) {
+export function Sheet({ visible, onClose, children, maxHeight = 0.8, fill = false }: { visible: boolean; onClose: () => void; children: React.ReactNode; maxHeight?: number; fill?: boolean /* altura fixa: não encolhe quando o conteúdo muda */ }) {
   const { theme } = useStore();
   const insets = useSafeAreaInsets();
   const { mounted, v } = usePresence(visible, 260, 190);
   const drag = useRef(new Animated.Value(0)).current;
   const [kb, setKb] = useState(0);
+  const [h, setH] = useState(0); // altura medida: a folha sobe inteira de fora da tela
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -66,10 +67,11 @@ export function Sheet({ visible, onClose, children, maxHeight = 0.8 }: { visible
       </Animated.View>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <Animated.View
+          onLayout={(e) => { const x = Math.round(e.nativeEvent.layout.height); if (!h) setH(x); }}
           style={{
-            position: 'absolute', left: 0, right: 0, bottom: kb, maxHeight: H * maxHeight,
+            position: 'absolute', left: 0, right: 0, bottom: kb, maxHeight: Math.min(H * maxHeight, H - kb - insets.top - 12), ...(fill ? { height: H * maxHeight } : null), opacity: h ? 1 : 0,
             backgroundColor: theme.bg, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: kb ? 8 : insets.bottom + 8,
-            transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [H * 0.35, 0] }), drag) }],
+            transform: [{ translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [h || H, 0] }), drag) }],
           }}>
           <View {...pan.panHandlers} style={{ height: 28, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Arraste para fechar">
             <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line }} />

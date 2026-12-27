@@ -128,7 +128,7 @@ function Shell() {
         style={[StyleSheet.absoluteFill, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
         {id === 'ler' && (
           <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
-            onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} setNavHidden={setSelecting} />
+            onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} onLayout={() => push({ name: 'layout' })} setNavHidden={setSelecting} />
         )}
         {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} onGo={(r) => goRef(r)} />}
         {id === 'ajustes' && <SettingsScreen onLayout={() => push({ name: 'layout' })} />}

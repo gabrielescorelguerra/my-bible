@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, ScrollView, ScrollViewInstance, Share, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, ScrollViewInstance, Share, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useStore } from '../store';
@@ -11,7 +11,7 @@ import { loadChapter, refLabel, verseKey, Ref } from '../data/bible';
 import { BOOKS } from '../data/books';
 import { versionById } from '../data/versions';
 import { ReadWave, publishProgress } from '../geg/ui';
-import { onFocus, requestNotesMode, takeFocus } from '../lib/focus';
+import { onFocus, requestFocus, requestNotesMode, takeFocus } from '../lib/focus';
 import { TOP_PIECES, ACTION_PIECES, fixOrder } from '../lib/layout';
 import { FONT, LINE_HEIGHTS, READ_FONTS, hlBg } from '../theme';
 import { Dotted, webLines } from '../components/Dotted';
@@ -26,6 +26,7 @@ interface Props {
   onSearch: () => void;
   onOpenRef: (r: Ref) => void;
   onSaved: () => void;
+  onLayout: () => void;
   setNavHidden: (h: boolean) => void;
   /** Aviso flutuante (usado pela detecção de fala): referência a abrir em nova aba. */
   children?: React.ReactNode;
@@ -43,9 +44,10 @@ function paragraphs(verses: string[]): number[][] {
   return out;
 }
 
-export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNavHidden, children }: Props) {
+export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayout, setNavHidden, children }: Props) {
   const { state, dispatch, theme, tab } = useStore();
   const insets = useSafeAreaInsets();
+  const winW = Math.min(useWindowDimensions().width, Platform.OS === 'web' ? 440 : 9999);
   const { settings } = state;
   const L = settings.layout;
   const rf = READ_FONTS[settings.readFont];
@@ -67,6 +69,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
   const focusFn = useRef<() => void>(() => {});
   const paraLines = useRef<Record<number, { text: string; y: number; height: number; x?: number; width?: number }[]>>({});
   const viewH = useRef(600);
+  const scrollY = useRef(0);
+  const barH = useRef(170);
+  const posTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sheet, setSheet] = useState<null | 'passage' | 'version' | 'comfort' | 'comment'>(null);
 
 
@@ -79,7 +84,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
     for (const x of paras[pi]) { if (x === v) start = total; total += numLen(x) + verses[x - 1].length + 2; }
     if (!lines?.length) { const h = paraH.current[pi]; return h ? y0 + (start / total) * h : null; } // sem medida de linhas (web): estima pelo tamanho do texto
     let acc = 0;
-    for (const ln of lines) { acc += ln.text.replace(/\u0323/g, '').length; if (acc > start) return y0 + ln.y; }
+    for (const ln of lines) { acc += ln.text.length; if (acc > start) return y0 + ln.y; }
     return y0 + lines[lines.length - 1].y;
   };
   const numLen = (x: number) => (settings.verseNums === 'ocultos' ? 0 : String(x).length);
@@ -91,7 +96,21 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
     setTimeout(() => setFlash((f) => (f === verse ? null : f)), 3200);
   };
   focusFn.current = tryFocus;
-  function tryFocus() { const r = takeFocus(tab.book, tab.chapter); if (r?.verse) runFocus(r.verse); }
+  function tryFocus() { const r = takeFocus(tab.book, tab.chapter); if (r?.verse) runFocus(r.verse); return !!r?.verse; }
+  /** Volta para o versículo que estava no topo (ao trocar de aba ou reabrir o app). */
+  const restore = (verse: number, tries = 0) => {
+    const y = yOfVerse(verse);
+    if (y === null) { if (tries < 12) setTimeout(() => restore(verse, tries + 1), 80); return; }
+    scroll.current?.scrollTo({ y: Math.max(0, y - 6), animated: false });
+  };
+  const restoreFn = useRef(restore); restoreFn.current = restore;
+  /** Guarda o versículo do topo quando a rolagem para. */
+  const savePos = () => {
+    let at = 1;
+    if (scrollY.current > 20) for (let v = 1; v <= verses.length; v++) { const y = yOfVerse(v); if (y === null || y > scrollY.current + 12) break; at = v; }
+    dispatch({ type: 'tabPos', id: tab.id, at });
+  };
+  const savePosFn = useRef(savePos); savePosFn.current = savePos;
   useEffect(() => {
     setSel([]); setColorsOpen(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
@@ -104,11 +123,26 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
       Animated.timing(fade, { toValue: 1, duration: dur(200), easing: EASE_OUT, useNativeDriver: true }),
     ]).start();
     enterFrom.current = 0;
-    const t = setTimeout(tryFocus, 120);
+    if (posTimer.current) clearTimeout(posTimer.current);
+    const at = tab.at ?? 1;
+    const t = setTimeout(() => { if (!tryFocus() && at > 1) restoreFn.current(at); }, 90);
     return () => clearTimeout(t);
   }, [tab.id, tab.book, tab.chapter]);
   useEffect(() => onFocus(() => setTimeout(() => focusFn.current(), 80)), []);
   useEffect(() => { setNavHidden(sel.length > 0); return () => setNavHidden(false); }, [sel.length]);
+
+  // o versículo tocado não fica escondido atrás da barra de seleção
+  useEffect(() => {
+    if (!sel.length) return;
+    const v = sel[sel.length - 1];
+    const t = setTimeout(() => {
+      const y = yOfVerse(v);
+      if (y === null) return;
+      const room = viewH.current - barH.current - lh * 2;
+      if (y - scrollY.current > room) scroll.current?.scrollTo({ y: y - room + lh, animated: true });
+    }, 260);
+    return () => clearTimeout(t);
+  }, [sel]);
 
   useBack(sel.length ? () => { setSel([]); setColorsOpen(false); return true; } : null);
   const toggle = useCallback((v: number) => { tap(); setSel((s) => (s.includes(v) ? s.filter((x) => x !== v) : [...s, v].sort((a, b) => a - b))); }, []);
@@ -169,6 +203,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
   const nextLabel = tab.chapter < BOOKS[tab.book].chapters ? `${BOOKS[tab.book].name} ${tab.chapter + 1}` : `${BOOKS[(tab.book + 1) % 66].name} 1`;
 
   const weightFont = settings.weight === 'forte' ? rf.semi : rf.regular;
+  const linesOf = (i: number) => (Platform.OS === 'web' ? webLines(paraEls.current[i], lh) : paraLines.current[i]); // o navegador não avisa as linhas; mede na hora
   const verseNode = (v: number) => {
     const hlIdx = state.highlights[keyOf(v)];
     const selected = sel.includes(v) || flash === v;
@@ -183,8 +218,8 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
           textDecorationLine: selected && mark === 'sublinhado' ? 'underline' : 'none',
         }}>
         {settings.verseNums === 'ocultos' ? null : settings.verseNums === 'alinhado'
-          ? <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.62), color: numColor }}>{v}{'  '}</Text>
-          : <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: numColor }}>{sup(v)}{' '}</Text>}
+          ? <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.62), color: numColor }}>{v}{'\u00A0\u00A0'}</Text>
+          : <Text style={{ fontFamily: FONT.sansSemi, fontSize: Math.round(fs * 0.9), lineHeight: lh, color: numColor }}>{sup(v)}{'\u00A0'}</Text>}
         {body}{' '}
       </Text>
     );
@@ -210,12 +245,15 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
 
   const topOrder = fixOrder(L?.top, TOP_PIECES);
   const topOff = (id: string) => !!L?.off.includes(id) || (id === 'search' && !settings.showSearch) || (id === 'tabs' && !settings.showTabs) || (id === 'aa' && !settings.showAa);
+  // nome comprido e muitos botões no topo: usa a abreviação em vez de cortar
+  const topIcons = topOrder.filter((id) => !['passage', 'version', 'spacer'].includes(id) && !topOff(id)).length;
+  const shortTitle = (BOOKS[tab.book].name.length + String(tab.chapter).length + 1) * 9.5 + topIcons * 46 + (topOff('version') ? 0 : 62) + 60 > winW;
   const renderTop = (id: string) => {
     switch (id) {
       case 'spacer': return <View key={id} style={{ flex: 1 }} />;
       case 'passage': return (
-        <Pressable key={id} onPress={() => setSheet('passage')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 10 }} accessibilityLabel="Escolher livro e capítulo">
-          <UIText size={17} weight="semi">{BOOKS[tab.book].name} {tab.chapter}</UIText>
+        <Pressable key={id} onPress={() => setSheet('passage')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 10, flexShrink: 1 }} accessibilityLabel="Escolher livro e capítulo">
+          <UIText size={17} weight="semi" numberOfLines={1} style={{ flexShrink: 1 }}>{shortTitle ? BOOKS[tab.book].abbr : BOOKS[tab.book].name} {tab.chapter}</UIText>
           <Icon name="chevDown" size={16} color={theme.ink3} strokeWidth={2} />
         </Pressable>);
       case 'version': return (
@@ -261,14 +299,14 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
         )}
       </View>
 
-      {!selecting && settings.progressPos === 'topo' && <ReadWave />}
+      {settings.progressPos === 'topo' && <View style={{ opacity: selecting ? 0 : 1 }}><ReadWave /></View>}
       <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: slide }] }} {...pan.panHandlers}>
-      <ScrollView ref={scroll} onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; }} scrollEventThrottle={48} onScroll={(e) => { const { contentOffset: o, contentSize: c, layoutMeasurement: l } = e.nativeEvent; const max = c.height - l.height; scrollY.current = o.y; if (posTimer.current) clearTimeout(posTimer.current); posTimer.current = setTimeout(() => savePosFn.current(), 700); publishProgress(max > 0 ? Math.min(1, Math.max(0, o.y / max)) : 0); }} contentContainerStyle={{ paddingHorizontal: ({ estreita: 16, normal: 24, larga: 36 } as const)[settings.margins], paddingTop: 10, paddingBottom: 210 }} showsVerticalScrollIndicator={false}>
         {paras.map((p, i) => (
-          <View key={i} onLayout={(e) => { paraY.current[i] = e.nativeEvent.layout.y; paraH.current[i] = e.nativeEvent.layout.height; if (Platform.OS === 'web') setTimeout(() => { const l = webLines(paraEls.current[i]); if (l?.length) paraLines.current[i] = l; }, 60); }}>
+          <View key={i} onLayout={(e) => { paraY.current[i] = e.nativeEvent.layout.y; paraH.current[i] = e.nativeEvent.layout.height; }}>
             <Text ref={(r: any) => { paraEls.current[i] = r; }} onTextLayout={(e) => { paraLines.current[i] = e.nativeEvent.lines.map((l) => ({ text: l.text, y: l.y, height: l.height, x: l.x, width: l.width })); }} style={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh, color: theme.ink, marginBottom: settings.verseLayout === 'linhas' ? 8 : 18, textAlign: settings.align === 'justificado' ? 'justify' : 'left' }}>{p.map(verseNode)}</Text>
-            {settings.verseMark === 'pontilhado' && paraLines.current[i] && p.some((v) => sel.includes(v) || flash === v) && (
-              <Dotted lines={paraLines.current[i]} verses={p.filter((v) => sel.includes(v) || flash === v).map((v) => verses[v - 1])} fs={fs} color={theme.ink} justify={settings.align === 'justificado'}
+            {settings.verseMark === 'pontilhado' && p.some((v) => sel.includes(v) || flash === v) && !!linesOf(i)?.length && (
+              <Dotted key={`${fs}-${lh}-${weightFont}`} lines={linesOf(i)!} base={rf.base} verses={p.map((v, k) => ({ v, text: verses[v - 1], from: p.slice(0, k).reduce((n, x) => n + verses[x - 1].length, 0) })).filter(({ v }) => sel.includes(v) || flash === v)} fs={fs} color={theme.ink} justify={settings.align === 'justificado'}
                 textStyle={{ fontFamily: weightFont, fontSize: fs, lineHeight: lh }} />
             )}
             {p.filter((v) => state.comments[keyOf(v)]).map(commentBlock)}
@@ -285,12 +323,12 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
         </View>
       </ScrollView>
       </Animated.View>
-      {!selecting && settings.progressPos === 'rodape' && <ReadWave />}
+      {settings.progressPos === 'rodape' && <View style={{ opacity: selecting ? 0 : 1 }}><ReadWave /></View>}
 
       {children}
 
       {bar.mounted && (
-        <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [shift(48), 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: theme.line, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: insets.bottom + 4, elevation: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: -4 } }}>
+        <Animated.View onLayout={(e) => { barH.current = e.nativeEvent.layout.height; }} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, opacity: bar.v, transform: [{ translateY: bar.v.interpolate({ inputRange: [0, 1], outputRange: [shift(48), 0] }) }], backgroundColor: theme.surface, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: theme.line, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: insets.bottom + 4, elevation: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: -4 } }}>
           <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginTop: 8 }} />
           {(colorsOpen || quick) && (
             <View style={{ paddingTop: 10 }}>
@@ -343,9 +381,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, setNav
         </Animated.View>
       )}
 
-      <PassageSheet visible={sheet === 'passage'} onClose={() => setSheet(null)} book={tab.book} chapter={tab.chapter} onPick={(b, c) => dispatch({ type: 'goto', book: b, chapter: c })} />
+      <PassageSheet visible={sheet === 'passage'} onClose={() => setSheet(null)} book={tab.book} chapter={tab.chapter} onPick={(b, c, v) => { if (b === tab.book && c === tab.chapter && !v) scroll.current?.scrollTo({ y: 0, animated: true }); else dispatch({ type: 'goto', book: b, chapter: c }); if (v) setTimeout(() => requestFocus({ book: b, chapter: c, verse: v }), 250); }} />
       <VersionSheet visible={sheet === 'version'} onClose={() => setSheet(null)} current={tab.version} onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />
-      <Sheet visible={sheet === 'comfort'} onClose={() => setSheet(null)} maxHeight={0.7}><Comfort /></Sheet>
+      <Sheet visible={sheet === 'comfort'} onClose={() => setSheet(null)} maxHeight={0.7}><Comfort onLayout={() => { setSheet(null); setTimeout(onLayout, 180); }} /></Sheet>
       <CommentSheet visible={sheet === 'comment'} onClose={() => { setSheet(null); }} refText={selRef}
         initial={sel.length === 1 ? state.comments[keyOf(first)] ?? '' : ''}
         onSave={(t) => { if (sel.length) dispatch({ type: 'comment', key: keyOf(first), text: t }); setSel([]); }} />

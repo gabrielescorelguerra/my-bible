@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { GegProvider, ProgressoOnda, Cobrinha } from '@geg-labs/native';
 import { useStore } from '../store';
 import { perfilDoEstilo } from './estilos';
@@ -15,9 +16,15 @@ export function GegBridge({ children }: { children: React.ReactNode }) {
 
 /** Cobrinha da casa atrás do cabeçalho (só nos estilos GEG que a usam). Fica discreta e não recebe toques. */
 export function Snake({ height = 150 }: { height?: number }) {
-  const { style, geg } = useStore();
+  const { style, geg, theme } = useStore();
   if (style.id === 'classico' || !geg || geg.cobrinha.posicao === 'nenhuma') return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height, overflow: 'hidden' }}><Cobrinha /></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height, overflow: 'hidden' }}>
+    <Cobrinha />
+    <Svg width="100%" height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
+      <Defs><LinearGradient id="some" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.35" stopColor={theme.bg} stopOpacity={0} /><Stop offset="1" stopColor={theme.bg} stopOpacity={1} /></LinearGradient></Defs>
+      <Rect x="0" y="0" width="100%" height={height} fill="url(#some)" />
+    </Svg>
+  </View>;
 }
 
 /* Progresso de leitura do capítulo: o Reader publica o valor; só este componente re-renderiza. */

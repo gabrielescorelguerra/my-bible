@@ -6,7 +6,7 @@ import { THEMES, ThemeId, READ_FONTS, ReadFontId, LineHeightId } from '../theme'
 import { Icon } from './Icon';
 
 /** Controles de conforto de leitura: usados no painel "Aa" e em Ajustes. */
-export function Comfort({ showFont = true }: { showFont?: boolean }) {
+export function Comfort({ showFont = true, onLayout }: { showFont?: boolean; onLayout?: () => void }) {
   const { state, dispatch, theme } = useStore();
   const s = state.settings;
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
@@ -35,7 +35,7 @@ export function Comfort({ showFont = true }: { showFont?: boolean }) {
       <View style={row}>
         <UIText color={theme.ink2} size={14}>Tema</UIText>
         <View style={{ flexDirection: 'row', gap: 14 }}>
-          {(Object.keys(THEMES) as ThemeId[]).map((id) => (
+          {(Object.keys(THEMES) as ThemeId[]).filter((id) => s.style === 'classico' || id === 'claro' || id === 'escuro').map((id) => (
             <Pressable key={id} onPress={() => set({ theme: id })} accessibilityLabel={`Tema ${THEMES[id].name}`} hitSlop={6}
               style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: THEMES[id].bg, borderWidth: 1, borderColor: theme.line,
                 ...(s.theme === id ? { borderWidth: 2, borderColor: theme.accent } : {}) }} />
@@ -56,6 +56,12 @@ export function Comfort({ showFont = true }: { showFont?: boolean }) {
             ))}
           </ScrollView>
         </View>
+      </>)}
+      {onLayout && (<>
+        <Hairline />
+        <Pressable onPress={onLayout} accessibilityLabel="Organizar tela" style={row}>
+          <UIText color={theme.ink2} size={14}>Organizar tela</UIText><Icon name="chevR" size={18} color={theme.ink3} />
+        </Pressable>
       </>)}
     </View>
   );

@@ -20,37 +20,37 @@ export interface Theme {
 export const THEMES: Record<ThemeId, Omit<Theme, 'r'>> = {
   claro: {
     id: 'claro', name: 'Claro', dark: false,
-    bg: '#FAF8F5', surface: '#FFFFFF', ink: '#1E1C19', ink2: '#6B665E', ink3: '#9A948A', line: '#E7E2D9',
+    bg: '#FAF8F5', surface: '#FFFFFF', ink: '#1E1C19', ink2: '#6B665E', ink3: '#7A756D', line: '#E7E2D9',
     accent: '#B4532A', soft: '#EFE9E0', hl: ['#FBE7A1', '#CDE8C5', '#C9DDF3', '#DAD2F0'], scrim: 'rgba(30,28,25,0.28)',
   },
   papel: {
     id: 'papel', name: 'Papel', dark: false,
-    bg: '#F3EAD7', surface: '#F9F2E3', ink: '#2B2417', ink2: '#6E6250', ink3: '#9B8E78', line: '#E0D4BB',
+    bg: '#F3EAD7', surface: '#F9F2E3', ink: '#2B2417', ink2: '#6E6250', ink3: '#776C59', line: '#E0D4BB',
     accent: '#A4471F', soft: '#EADFC8', hl: ['#F4D982', '#C3DDB5', '#BBD3E8', '#D3C8E8'], scrim: 'rgba(43,36,23,0.30)',
   },
   escuro: {
     id: 'escuro', name: 'Escuro', dark: true,
-    bg: '#141413', surface: '#1E1D1B', ink: '#E8E4DC', ink2: '#A29C90', ink3: '#6E6A62', line: '#2C2A27',
+    bg: '#141413', surface: '#1E1D1B', ink: '#E8E4DC', ink2: '#A29C90', ink3: '#7F7B73', line: '#2C2A27',
     accent: '#E09A63', soft: '#24221F', hl: ['#5A4B16', '#2F4A30', '#2B4560', '#443960'], scrim: 'rgba(0,0,0,0.55)',
   },
   tokyo: {
     id: 'tokyo', name: 'Tokyo Night', dark: true,
-    bg: '#1A1B26', surface: '#20222F', ink: '#C0CAF5', ink2: '#8F98C4', ink3: '#5F6690', line: '#2B2E43',
+    bg: '#1A1B26', surface: '#20222F', ink: '#C0CAF5', ink2: '#8F98C4', ink3: '#767EA8', line: '#2B2E43',
     accent: '#FF9E64', soft: '#24283B', hl: ['#4A4530', '#2C4638', '#2A3F63', '#42365F'], scrim: 'rgba(8,9,15,0.60)',
   },
   preto: {
     id: 'preto', name: 'Preto', dark: true,
-    bg: '#000000', surface: '#111111', ink: '#E6E3DC', ink2: '#9C978C', ink3: '#625F58', line: '#242321',
+    bg: '#000000', surface: '#111111', ink: '#E6E3DC', ink2: '#9C978C', ink3: '#74716A', line: '#242321',
     accent: '#E09A63', soft: '#161514', hl: ['#574915', '#2D4A2F', '#2A4560', '#43395F'], scrim: 'rgba(0,0,0,0.7)',
   },
   nord: {
     id: 'nord', name: 'Nord', dark: true,
-    bg: '#2E3440', surface: '#3B4252', ink: '#E5E9F0', ink2: '#AEB7C8', ink3: '#7B869B', line: '#434C5E',
+    bg: '#2E3440', surface: '#3B4252', ink: '#E5E9F0', ink2: '#AEB7C8', ink3: '#909AAC', line: '#434C5E',
     accent: '#88C0D0', soft: '#353C4A', hl: ['#6B6240', '#44614A', '#3F5F7D', '#5D4F7A'], scrim: 'rgba(20,24,32,0.6)',
   },
   floresta: {
     id: 'floresta', name: 'Floresta', dark: false,
-    bg: '#F2F4EC', surface: '#FAFBF6', ink: '#1F2A22', ink2: '#5C6B60', ink3: '#8D9A8F', line: '#DDE3D5',
+    bg: '#F2F4EC', surface: '#FAFBF6', ink: '#1F2A22', ink2: '#5C6B60', ink3: '#68746A', line: '#DDE3D5',
     accent: '#3E7B52', soft: '#E6EBDD', hl: ['#F2E49A', '#BFE3C0', '#BCD8EA', '#D7CCEB'], scrim: 'rgba(31,42,34,0.3)',
   },
 };
@@ -81,16 +81,16 @@ export const FONT: { sans: string; sansMed: string; sansSemi: string; sansBold: 
 };
 
 export type ReadFontId = 'literata' | 'source' | 'newsreader' | 'lora' | 'merriweather' | 'garamond' | 'crimson' | 'atkinson';
-type RF = { name: string; kind: string; regular: string; semi: string; italic: string };
+type RF = { name: string; kind: string; regular: string; semi: string; italic: string; base: number /* do centro da linha até a base das letras, em em */ };
 export const READ_FONTS: Record<ReadFontId, RF> = {
-  literata: { name: 'Literata', kind: 'Serifada, confortável', regular: 'Literata_400Regular', semi: 'Literata_600SemiBold', italic: 'Literata_400Regular_Italic' },
-  source: { name: 'Source Serif', kind: 'Serifada, nítida', regular: 'SourceSerif4_400Regular', semi: 'SourceSerif4_600SemiBold', italic: 'SourceSerif4_400Regular' },
-  newsreader: { name: 'Newsreader', kind: 'Serifada, de jornal', regular: 'Newsreader_400Regular', semi: 'Newsreader_600SemiBold', italic: 'Newsreader_400Regular' },
-  lora: { name: 'Lora', kind: 'Serifada, calorosa', regular: 'Lora_400Regular', semi: 'Lora_600SemiBold', italic: 'Lora_400Regular' },
-  merriweather: { name: 'Merriweather', kind: 'Serifada, grande e aberta', regular: 'Merriweather_400Regular', semi: 'Merriweather_600SemiBold', italic: 'Merriweather_400Regular' },
-  garamond: { name: 'EB Garamond', kind: 'Clássica, estilo impresso', regular: 'EBGaramond_400Regular', semi: 'EBGaramond_600SemiBold', italic: 'EBGaramond_400Regular' },
-  crimson: { name: 'Crimson Pro', kind: 'Serifada, elegante', regular: 'CrimsonPro_400Regular', semi: 'CrimsonPro_600SemiBold', italic: 'CrimsonPro_400Regular' },
-  atkinson: { name: 'Atkinson', kind: 'Sem serifa, alta legibilidade', regular: 'AtkinsonHyperlegible_400Regular', semi: 'AtkinsonHyperlegible_700Bold', italic: 'AtkinsonHyperlegible_400Regular' },
+  literata: { name: 'Literata', kind: 'Serifada, confortável', regular: 'Literata_400Regular', semi: 'Literata_600SemiBold', italic: 'Literata_400Regular_Italic', base: 0.434 },
+  source: { name: 'Source Serif', kind: 'Serifada, nítida', regular: 'SourceSerif4_400Regular', semi: 'SourceSerif4_600SemiBold', italic: 'SourceSerif4_400Regular', base: 0.35 },
+  newsreader: { name: 'Newsreader', kind: 'Serifada, de jornal', regular: 'Newsreader_400Regular', semi: 'Newsreader_600SemiBold', italic: 'Newsreader_400Regular', base: 0.235 },
+  lora: { name: 'Lora', kind: 'Serifada, calorosa', regular: 'Lora_400Regular', semi: 'Lora_600SemiBold', italic: 'Lora_400Regular', base: 0.366 },
+  merriweather: { name: 'Merriweather', kind: 'Serifada, grande e aberta', regular: 'Merriweather_400Regular', semi: 'Merriweather_600SemiBold', italic: 'Merriweather_400Regular', base: 0.355 },
+  garamond: { name: 'EB Garamond', kind: 'Clássica, estilo impresso', regular: 'EBGaramond_400Regular', semi: 'EBGaramond_600SemiBold', italic: 'EBGaramond_400Regular', base: 0.354 },
+  crimson: { name: 'Crimson Pro', kind: 'Serifada, elegante', regular: 'CrimsonPro_400Regular', semi: 'CrimsonPro_600SemiBold', italic: 'CrimsonPro_400Regular', base: 0.341 },
+  atkinson: { name: 'Atkinson', kind: 'Sem serifa, alta legibilidade', regular: 'AtkinsonHyperlegible_400Regular', semi: 'AtkinsonHyperlegible_700Bold', italic: 'AtkinsonHyperlegible_400Regular', base: 0.33 },
 };
 
 export const LINE_HEIGHTS = { justo: 1.5, normal: 1.68, amplo: 1.9 } as const;

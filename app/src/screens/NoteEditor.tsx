@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { IconButton, Sheet, UIText, Hairline } from '../components/ui';
@@ -20,6 +20,7 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
   const [editing, setEditing] = useState(!note?.text);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const gone = useRef(false);
   const textRef = useRef(text);
   textRef.current = text;
   const chev = useRef(new Animated.Value(0)).current;
@@ -27,20 +28,25 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
 
   // salva ao sair; nota vazia é descartada
   useEffect(() => () => {
+    if (gone.current) return;
     const t = textRef.current.trim();
     const n = state.notes.find((x) => x.id === id);
     if (!n) return;
-    if (!t) dispatch({ type: 'noteDelete', id });
+    if (!t) dispatch({ type: 'noteDelete', id, silent: !n.text });
     else if (t !== n.text) dispatch({ type: 'noteSave', note: { ...n, text: t, updated: Date.now() } });
   }, []);
+
+  // salva enquanto escreve (o sistema pode fechar o app no meio)
+  useEffect(() => {
+    if (!note || !text.trim() || text.trim() === note.text) return;
+    const h = setTimeout(() => dispatch({ type: 'noteSave', note: { ...note, text: text.trim(), updated: Date.now() } }), 700);
+    return () => clearTimeout(h);
+  }, [text]);
 
   if (!note) return null;
   const linkStyle = { color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline' as const };
   const passage: Ref = { book: note.book, chapter: note.chapter, verse: note.v1 };
-  const confirmDelete = () => Alert.alert('Excluir nota?', 'Esta ação não pode ser desfeita.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Excluir', style: 'destructive', onPress: () => { textRef.current = ''; dispatch({ type: 'noteDelete', id }); onBack(); } },
-  ]);
+  const remove = () => { gone.current = true; dispatch({ type: 'noteDelete', id }); onBack(); }; // dá para desfazer no aviso
   const bodyStyle = { fontFamily: rf.regular, fontSize: 20, lineHeight: 33, color: theme.ink };
 
   return (
@@ -95,7 +101,7 @@ export function NoteEditor({ id, onBack, onOpenRef, onOpenPassage }: { id: strin
           <Icon name="open" color={theme.ink2} size={22} /><UIText size={16}>Abrir passagem na leitura</UIText>
         </Pressable>
         <Hairline />
-        <Pressable onPress={() => { setMenu(false); setTimeout(confirmDelete, 220); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
+        <Pressable onPress={() => { setMenu(false); setTimeout(remove, 200); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, minHeight: 56 }}>
           <Icon name="trash" color={theme.accent} size={22} /><UIText size={16} color={theme.accent}>Excluir nota</UIText>
         </Pressable>
       </Sheet>

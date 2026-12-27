@@ -53,7 +53,7 @@ export function NotesScreen({ onOpen, onNew, onGo }: { onOpen: (id: string) => v
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Snake height={150} />
+      <Snake height={insets.top + 118} />
       <View style={{ paddingTop: insets.top, height: 52 + insets.top, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, paddingLeft: 20 }}>
         {searching ? (
           <TextInput autoFocus value={q} onChangeText={setQ} placeholder="Buscar nas notas" placeholderTextColor={theme.ink3} style={{ flex: 1, fontFamily: FONT.sans, fontSize: 16, color: theme.ink, height: 44 }} />

@@ -14,6 +14,12 @@ Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro
 - Movimento: `app/src/lib/anim.ts` (`dur`, `shift`, `enter`) segue o perfil de movimento e respeita movimento reduzido do sistema.
 - Cor só por papel nos estilos GEG; a cor de destaque escolhida em Ajustes vira `marca.primaria` e gera todos os papéis.
 
+## Comportamentos a manter
+- "Organizar tela" (`src/screens/Layout.tsx` + `components/EditRow.tsx`): a própria tela de leitura em modo de edição. Toque tira (vermelho, riscada, encolhe), arrastar muda de lugar, "+" coloca de volta.
+- O que se apaga na hora tem "Desfazer" (`undo` em `store.tsx`), sem caixa de confirmação. Mudou o mesmo dado de novo, o aviso some.
+- Pontilhado do versículo (`components/Dotted.tsx`) é desenhado por cima; nunca alterar o texto bíblico.
+- Cada aba guarda o versículo do topo (`tab.at`).
+
 ## Convenções
 - Texto de interface em português, curto e direto.
 - `npx tsc --noEmit` antes de entregar. Build do APK: ver `.github/workflows/release.yml`.

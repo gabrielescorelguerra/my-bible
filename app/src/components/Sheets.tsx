@@ -4,12 +4,13 @@ import { Sheet, UIText, Hairline, IconButton } from './ui';
 import { Icon } from './Icon';
 import { useStore } from '../store';
 import { BOOKS, DIVISION_COLORS, GROUPS_DIVISION, GROUPS_TESTAMENT, divisionOf } from '../data/books';
+import { parseRef, refLabel } from '../data/bible';
 import { VERSIONS } from '../data/versions';
 import { READ_FONTS, FONT } from '../theme';
 import { BookCell } from './BookCell';
 
 /** Seletor de passagem: filtro por nome, livros agrupados (por testamento ou por divisão) e grade de capítulos. */
-export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visible: boolean; onClose: () => void; book: number; chapter: number; onPick: (b: number, c: number) => void }) {
+export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visible: boolean; onClose: () => void; book: number; chapter: number; onPick: (b: number, c: number, v?: number) => void }) {
   const { theme, state, dispatch } = useStore();
   const [picked, setPicked] = useState<number | null>(null);
   const [q, setQ] = useState('');
@@ -18,6 +19,7 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
   const groups = mode === 'divisao' ? GROUPS_DIVISION : GROUPS_TESTAMENT;
   const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const term = norm(q.trim());
+  const direct = /\d/.test(q) && !/^\s*\d\s*[A-Za-zÀ-ÿ]*\s*$/.test(q) ? parseRef(q) : null; // "rom 8 28" abre direto
   const matches = term ? BOOKS.map((b, i) => ({ b, i })).filter(({ b }) => norm(b.name).includes(term) || norm(b.abbr).includes(term)) : [];
 
   const colorsOn = state.settings.groupColors;
@@ -27,13 +29,13 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
     <BookCell key={idx} idx={idx} current={idx === book} onPress={() => setPicked(idx)} style={wide ? 'lista' : bst} color={bcol} colors={colorsOn} />
   );
   return (
-    <Sheet visible={visible} onClose={onClose} maxHeight={0.86}>
+    <Sheet visible={visible} onClose={onClose} maxHeight={0.86} fill>
       {picked === null ? (
         <>
           <View style={{ paddingHorizontal: 20, paddingBottom: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.line }}>
               <Icon name="search" size={18} color={theme.ink3} />
-              <TextInput value={q} onChangeText={setQ} placeholder="Filtrar livros (ex.: rom, salm)" placeholderTextColor={theme.ink3}
+              <TextInput value={q} onChangeText={setQ} placeholder="Livro ou referência (rom, rm 8:28)" placeholderTextColor={theme.ink3}
                 style={{ flex: 1, fontFamily: FONT.sans, fontSize: 15, color: theme.ink, height: 44 }} />
               {q ? <Pressable onPress={() => setQ('')} hitSlop={10}><Icon name="close" size={18} color={theme.ink3} /></Pressable> : null}
             </View>
@@ -51,7 +53,13 @@ export function PassageSheet({ visible, onClose, book, chapter, onPick }: { visi
           <ScrollView keyboardShouldPersistTaps="handled">
             {term ? (
               <View style={{ paddingHorizontal: 12, paddingTop: 6 }}>
-                {matches.length ? matches.map(({ i }) => bookRow(i, true)) : <UIText color={theme.ink3} style={{ padding: 12 }}>Nenhum livro encontrado.</UIText>}
+                {direct && (
+                  <Pressable onPress={() => { onPick(direct.book, direct.chapter, direct.verse); onClose(); }} style={{ minHeight: 56, paddingHorizontal: 12, justifyContent: 'center' }}>
+                    <UIText size={12} color={theme.ink3}>Ir para</UIText>
+                    <UIText size={17} weight="semi" color={theme.accent}>{refLabel(direct.book, direct.chapter, direct.verse)}</UIText>
+                  </Pressable>
+                )}
+                {direct ? null : matches.length ? matches.map(({ i }) => bookRow(i, true)) : <UIText color={theme.ink3} style={{ padding: 12 }}>Nenhum livro encontrado.</UIText>}
               </View>
             ) : groups.map((g) => (
               <View key={g.name}>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, ScrollViewInstance, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 import { UIText, Hairline, Segmented, Sheet } from '../components/ui';
@@ -9,6 +9,7 @@ import { versionById } from '../data/versions';
 import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, ThemeId, hlBg } from '../theme';
 import { BUILTIN_PRESETS, DEFAULT_APPEARANCE, Preset, pickAppearance, sameAppearance } from '../presets';
 import { sup } from '../lib/linked';
+import { MOTION } from '../lib/anim';
 import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
 import { Snake } from '../geg/ui';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
@@ -30,9 +31,14 @@ function Row({ title, hint, children, stack = false }: { title: string; hint?: s
   );
 }
 
+const Secs = React.createContext<(t: string, y: number) => void>(() => {});
+/** Partes de Ajustes que aparecem no índice preso ao topo. */
+const INDEX: [string, string][] = [['Estilo da interface', 'Estilo'], ['Aparência', 'Cores'], ['Leitura', 'Leitura'], ['Interface', 'Tela'], ['Seletor de livros', 'Livros'], ['Grifos', 'Grifos'], ['Detecção de fala', 'Fala'], ['Bíblia', 'Versão']];
+
 function Section({ title }: { title: string }) {
   const { theme } = useStore();
-  return <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 }}>{title}</UIText>;
+  const reg = React.useContext(Secs);
+  return <UIText onLayout={(e) => reg(title, e.nativeEvent.layout.y)} size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 4 }}>{title}</UIText>;
 }
 
 /** Prévia ao vivo: mostra como o texto fica com as escolhas atuais. */
@@ -47,8 +53,8 @@ function Preview() {
   return (
     <View style={{ backgroundColor: theme.bg, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 }}>
       <View style={{ backgroundColor: theme.soft, borderRadius: theme.r.md, paddingVertical: 14, paddingHorizontal: Math.min(MARGINS[s.margins], 28) }}>
-        <Text numberOfLines={4} style={{ fontFamily: rf.regular, fontSize: s.fontSize, lineHeight: lh, color: theme.ink, textAlign: s.align === 'justificado' ? 'justify' : 'left' }}>
-          {num}Porque Deus amou o mundo de tal maneira que <Text style={{ backgroundColor: hlBg(state.hlPalette[0]?.color, theme) }}>deu o seu Filho unigênito</Text>, para que todo aquele que nele crê não pereça.{' '}
+        <Text numberOfLines={3} style={{ fontFamily: s.weight === 'forte' ? rf.semi : rf.regular, fontSize: s.fontSize, lineHeight: lh, color: theme.ink, textAlign: s.align === 'justificado' ? 'justify' : 'left' }}>
+          {num}Porque Deus amou o mundo de tal maneira que <Text style={{ backgroundColor: hlBg(state.hlPalette[0]?.color, theme) }}>deu o seu Filho</Text>.{' '}
           <Text style={{ color: theme.accent, fontFamily: FONT.sansSemi, textDecorationLine: 'underline', fontSize: 14 }}>Rm 5:8</Text>
         </Text>
       </View>
@@ -119,24 +125,47 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
   const [name, setName] = useState('');
   const set = (patch: Partial<typeof s>) => dispatch({ type: 'settings', patch });
 
+  // índice: guarda onde cada parte começa, pula até ela e marca a atual
+  const main = useRef<ScrollViewInstance>(null), idx = useRef<ScrollViewInstance>(null);
+  const ys = useRef<Record<string, number>>({}), headH = useRef(180);
+  const [sec, setSec] = useState(0);
+  const reg = useCallback((t: string, y: number) => { ys.current[t] = y; }, []);
+  const jump = (t: string) => main.current?.scrollTo({ y: Math.max(0, (ys.current[t] ?? 0) - headH.current + 8), animated: !MOTION.reduced });
+  const go = (t: string, i: number) => { lock.current = true; setSec(i); jump(t); setTimeout(() => { lock.current = false; }, 900); };
+  const lock = useRef(false); // depois de tocar no índice, a parte tocada fica marcada até a pessoa rolar
+  const mark = (y: number) => {
+    if (lock.current) return;
+    let k = 0;
+    INDEX.forEach(([t], i) => { if ((ys.current[t] ?? Infinity) <= y + headH.current + 60) k = i; });
+    if (k !== sec) { setSec(k); idx.current?.scrollTo({ x: Math.max(0, k * 62 - 120), animated: true }); }
+  };
+
   const current = pickAppearance(s);
   const allPresets: Preset[] = [...BUILTIN_PRESETS, ...state.presets];
   const matched = allPresets.find((p) => sameAppearance(p.appearance, current));
   const sw = (on: boolean, fn: (v: boolean) => void) => (
-    <Switch value={on} onValueChange={fn} trackColor={{ false: theme.line, true: theme.accent }} thumbColor={theme.surface} />
+    <Switch value={on} onValueChange={fn} trackColor={{ false: theme.line, true: theme.accent }} thumbColor={theme.dark && !on ? theme.ink3 : '#FFFFFF'} {...({ activeThumbColor: '#FFFFFF' } as object)} />
   );
 
-  const confirmReset = () => Alert.alert('Restaurar padrão?', 'A aparência volta ao preset Clássico. Seus presets, notas e destaques não mudam.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Restaurar', onPress: () => dispatch({ type: 'applyAppearance', appearance: DEFAULT_APPEARANCE }) },
-  ]);
+  const reset = () => dispatch({ type: 'applyAppearance', appearance: DEFAULT_APPEARANCE }); // dá para desfazer no aviso
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Snake height={170} />
-      <ScrollView stickyHeaderIndices={[1]} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+      <Snake height={insets.top + 96} />
+      <Secs.Provider value={reg}>
+      <ScrollView ref={main} scrollEventThrottle={64} onScrollBeginDrag={() => { lock.current = false; }} onScroll={(e) => mark(e.nativeEvent.contentOffset.y)} stickyHeaderIndices={[1]} style={{ marginTop: insets.top }} contentContainerStyle={{ paddingTop: 8, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
         <UIText size={30} weight="bold" style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 6, letterSpacing: -0.6 }}>Ajustes</UIText>
-        <Preview />
+        <View onLayout={(e) => { headH.current = e.nativeEvent.layout.height; }} style={{ backgroundColor: theme.bg }}>
+          <Preview />
+          <ScrollView ref={idx} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 18 }}>
+            {INDEX.map(([t, label], i) => (
+              <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Ir para ${label}`} onPress={() => go(t, i)} style={{ minHeight: 40, justifyContent: 'center' }}>
+                <UIText size={13} weight={sec === i ? 'semi' : 'med'} color={sec === i ? theme.accent : theme.ink3}>{label}</UIText>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Hairline />
+        </View>
 
         <Section title="Estilo da interface" />
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10, lineHeight: 17 }}>
@@ -194,7 +223,7 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
         </ScrollView>
         <View style={{ flexDirection: 'row', gap: 22, paddingHorizontal: 20, paddingTop: 14 }}>
           <Pressable onPress={() => { setName(''); setNaming(true); }} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="semi" color={theme.accent}>Salvar atual como preset</UIText></Pressable>
-          <Pressable onPress={confirmReset} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="med" color={theme.ink2}>Restaurar padrão</UIText></Pressable>
+          <Pressable onPress={reset} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center' }}><UIText size={14} weight="med" color={theme.ink2}>Restaurar padrão</UIText></Pressable>
         </View>
         {state.presets.length > 0 && (
           <View style={{ paddingTop: 4 }}>
@@ -304,7 +333,7 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
         <Pressable onPress={onLayout} accessibilityLabel="Organizar tela" style={({ pressed }) => ({ paddingHorizontal: 20, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}>
           <View style={{ flex: 1 }}>
             <UIText size={15}>Organizar tela</UIText>
-            <UIText size={12} color={theme.ink3} style={{ marginTop: 2, lineHeight: 17 }}>Arraste para mudar a posição dos botões do topo, da seleção e das abas; barra de progresso e rótulos</UIText>
+            <UIText size={12} color={theme.ink3} style={{ marginTop: 2, lineHeight: 17 }}>Edite a própria tela: toque numa peça para tirar, arraste para mudar de lugar</UIText>
           </View>
           <Icon name="chevR" size={18} color={theme.ink3} />
         </Pressable>
@@ -361,7 +390,7 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
               <TextInput value={c.name} onChangeText={(t) => dispatch({ type: 'hlEdit', index: i, patch: { name: t } })} maxLength={24} placeholder="Nome (categoria)" placeholderTextColor={theme.ink3}
                 style={{ flex: 1, fontFamily: FONT.sans, fontSize: 16, color: theme.ink, height: 48 }} />
               {state.hlPalette.length > 1 && (
-                <Pressable onPress={() => Alert.alert('Remover esta cor?', `Os grifos “${c.name}” serão removidos dos versículos.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Remover', style: 'destructive', onPress: () => dispatch({ type: 'hlRemove', index: i }) }])}
+                <Pressable onPress={() => dispatch({ type: 'hlRemove', index: i })}
                   style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`Remover cor ${c.name}`}>
                   <Icon name="trash" size={20} color={theme.ink3} />
                 </Pressable>
@@ -396,9 +425,10 @@ export function SettingsScreen({ onLayout }: { onLayout: () => void }) {
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.7.1{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.8.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
       </ScrollView>
+      </Secs.Provider>
 
       <FontSheet visible={fontOpen} onClose={() => setFontOpen(false)} />
       <VersionSheet visible={pickVersion} onClose={() => setPickVersion(false)} current={s.version} title="Versão padrão" onPick={(id) => dispatch({ type: 'tabVersion', version: id })} />

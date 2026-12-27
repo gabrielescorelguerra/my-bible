@@ -19,7 +19,8 @@ for js in glob.glob(os.path.join(out, '_expo/static/js/web/*.js')):
 h = open(os.path.join(out, 'index.html'), encoding='utf-8').read()
 h = h.replace('<!doctype html>', '<!DOCTYPE html>').replace('src="/_expo/static/', 'src="./bundle/')
 h = h.replace('<title>Minha Bíblia</title>', '<title>Minha Bíblia</title>\n    <meta name="claude:search" content="Protótipo web de um aplicativo de leitura da Bíblia em português e inglês: leitura por capítulo, destaque de versículos, comentários, comparação de versões, abas, notas e temas claro, papel, escuro e Tokyo Night. Parecido com YouVersion e Bible Gateway, mas com visual limpo e editorial." />')
-h = h.replace('</style>', '''body{background:#E9E5DC;justify-content:center}
+h = h.replace('</style>', '''input,textarea{outline:none}
+      body{background:#E9E5DC;justify-content:center}
       #root{max-width:440px;width:100%;margin:0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 10px 40px rgba(0,0,0,.12)}
     </style>''', 1)
 h = h.replace('body {\n        overflow: hidden;', 'body {\n        display: flex;\n        overflow: hidden;', 1)

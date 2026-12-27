@@ -130,7 +130,7 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
               )}
             </View>
             {verses.length > 0 && (
-              <ScrollView ref={chips} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6, gap: 6 }} style={{ flexGrow: 0 }}>
+              <ScrollView ref={chips} onContentSizeChange={() => { if (r?.verse) chips.current?.scrollTo({ x: Math.max(0, (r.verse - 1) * 46 - 120), animated: false }); }} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6, gap: 6 }} style={{ flexGrow: 0 }}>
                 {verses.map((_, i) => {
                   const on = r.verse === i + 1;
                   return (

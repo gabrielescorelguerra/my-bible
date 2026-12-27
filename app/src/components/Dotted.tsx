@@ -8,13 +8,12 @@ export interface TLine { text: string; y: number; height: number; x?: number; wi
  * Sublinhado pontilhado fino sob um trecho do parágrafo, desenhado por cima do texto (o texto não muda).
  * Usa as linhas medidas do parágrafo e mede, com textos invisíveis, onde o trecho começa e termina em cada linha.
  */
-export function Dotted({ lines, verses, textStyle, color, justify, fs }: { lines: TLine[]; verses: string[]; textStyle: TextStyle; color: string; justify: boolean; fs: number }) {
+export function Dotted({ lines, verses, textStyle, color, justify, fs, base }: { lines: TLine[]; verses: { text: string; from: number /* onde começar a procurar */ }[]; textStyle: TextStyle; color: string; justify: boolean; fs: number; base: number }) {
   const [w, setW] = useState<Record<string, number>>({});
   const full = lines.map((l) => l.text).join('');
   const segs: { li: number; pre: string; seg: string; line: string; last: boolean }[] = [];
-  verses.forEach((t) => {
-    const probe = t.slice(0, 24);
-    const start = full.indexOf(probe);
+  verses.forEach(({ text: t, from }) => {
+    const start = full.indexOf(t.slice(0, 24), from);
     if (start < 0) return;
     const end = Math.min(full.length, start + t.length);
     let off = 0;
@@ -43,7 +42,7 @@ export function Dotted({ lines, verses, textStyle, color, justify, fs }: { lines
         const l = lines[s.li];
         const k = justify && !s.last && l.width && w[s.line] ? l.width / w[s.line] : 1;
         const x = (l.x ?? 0) + (A - S) * k, width = S * k;
-        const y = l.y + l.height / 2 + fs * 0.4;
+        const y = l.y + l.height / 2 + fs * (base + 0.17) - 2;
         return (
           <Svg key={i} width={Math.ceil(width) + 2} height={4} style={{ position: 'absolute', left: x, top: y }}>
             <Line x1={1} y1={2} x2={width} y2={2} stroke={color} strokeWidth={1.1} strokeLinecap="round" strokeDasharray="0.1 2.5" />
@@ -55,7 +54,7 @@ export function Dotted({ lines, verses, textStyle, color, justify, fs }: { lines
 }
 
 /** Só na prévia web (o navegador não informa as linhas do texto): reconstrói as linhas a partir do DOM. */
-export function webLines(el: any): TLine[] | null {
+export function webLines(el: any, lh: number): TLine[] | null {
   if (typeof document === 'undefined' || !el || !el.getBoundingClientRect) return null;
   const root = el.getBoundingClientRect();
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -78,7 +77,7 @@ export function webLines(el: any): TLine[] | null {
       cur.height = cur.bottom - cur.top; cur.width = cur.right - root.left - (cur.x ?? 0);
     }
   }
-  // altura de linha = distância entre linhas (o Text do RN usa o lineHeight inteiro)
-  lines.forEach((l, i) => { if (lines[i + 1]) l.height = lines[i + 1].y - l.y; else if (i > 0) l.height = l.y - lines[i - 1].y; });
+  // o navegador mede só as letras; aqui vira a linha inteira, como no Android
+  lines.forEach((l) => { l.y -= (lh - l.height) / 2; l.height = lh; });
   return lines;
 }

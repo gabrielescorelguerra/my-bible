@@ -81,8 +81,8 @@ export function temaGeg(id: StyleId, dark: boolean, marca: string | undefined, r
   return {
     theme: {
       ...base, id: dark ? 'escuro' : 'claro', name: dark ? 'Escuro' : 'Claro', dark,
-      bg: c.fundo, surface: c.superficie, ink: c.texto, ink2: c['texto-2'], ink3: mix(c['texto-2'], c.fundo, 0.62), line: c.contorno,
-      accent: dark ? c.primaria : c['primaria-texto'] ?? c.primaria, soft, scrim: c.veu, r,
+      bg: c.fundo, surface: c.superficie, ink: c.texto, ink2: c['texto-2'], ink3: mix(c['texto-2'], c.fundo, dark ? 0.72 : 0.88), line: c.contorno,
+      accent: dark ? c.primaria : c['primaria-texto'] ?? c.primaria, soft, scrim: dark ? 'rgba(0,0,0,0.6)' : 'rgba(24,18,12,0.34)', r, // o véu do pacote vem num formato de cor que o React Native não lê
     },
     motion: { k: m.duracao.curta / 200, shift: m.deslocamento / 16, spring: !!m.curva.enfase.mola && m.perfil === 'expressivo' },
     cobrinha: { opacidade: t.cobrinha.opacidade, cor: t.cobrinha.cor, posicao: t.cobrinha.posicao },

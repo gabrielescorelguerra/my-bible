@@ -23,7 +23,7 @@ export interface HlColor { color: string; name: string }
 export const DEFAULT_HL: HlColor[] = [
   { color: '#F2C94C', name: 'Amarelo' }, { color: '#6FCF7F', name: 'Verde' }, { color: '#5B9BE0', name: 'Azul' }, { color: '#9B7FE0', name: 'Lilás' },
 ];
-export interface TabState { id: string; book: number; chapter: number; version: string }
+export interface TabState { id: string; book: number; chapter: number; version: string; at?: number /* versículo no topo da tela, para voltar de onde parou */ }
 export interface Note { id: string; book: number; chapter: number; v1?: number; v2?: number; text: string; created: number; updated: number }
 export interface State {
   ready: boolean;
@@ -60,7 +60,8 @@ const initial = (): State => {
 
 type Action =
   | { type: 'hydrate'; state: Partial<State> }
-  | { type: 'settings'; patch: Partial<Settings> }
+  | { type: 'settings'; patch: Partial<Settings>; undo?: string }
+  | { type: 'tabPos'; id: string; at: number }
   | { type: 'goto'; book: number; chapter: number }
   | { type: 'tabVersion'; version: string }
   | { type: 'newTab'; book?: number; chapter?: number; version?: string }
@@ -72,7 +73,7 @@ type Action =
   | { type: 'hlRemove'; index: number }
   | { type: 'comment'; key: string; text: string }
   | { type: 'noteSave'; note: Note }
-  | { type: 'noteDelete'; id: string }
+  | { type: 'noteDelete'; id: string; silent?: boolean }
   | { type: 'applyAppearance'; appearance: Appearance }
   | { type: 'savePreset'; id: string; name: string }
   | { type: 'deletePreset'; id: string }
@@ -83,12 +84,18 @@ type Action =
 function reducer(s: State, a: Action): State {
   if (a.type === 'undo') return s.undo ? { ...s, ...s.undo.prev, undo: null } : s;
   if (a.type === 'undoClear') return s.undo ? { ...s, undo: null } : s;
-  const n = base(s, a);
+  let n = base(s, a);
   if (n === s) return s;
+  if (a.type === 'tabPos') return n;
+  // se o mesmo dado mudou de novo, o "Desfazer" antigo apagaria a mudança nova: some com ele
+  if (s.undo && (Object.keys(s.undo.prev) as (keyof State)[]).some((k) => n[k] !== s[k])) n = { ...n, undo: null };
+  if (a.type === 'settings') return a.undo ? { ...n, undo: { label: a.undo, prev: { settings: s.settings } } } : n;
+  if (a.type === 'applyAppearance') return { ...n, undo: { label: 'Aparência trocada', prev: { settings: s.settings } } };
+  if (a.type === 'deletePreset') return { ...n, undo: { label: 'Preset excluído', prev: { presets: s.presets } } };
   // o que muda na hora ganha um aviso com "Desfazer" (estilo GEG)
   if (a.type === 'highlight' && a.keys.some((k) => s.highlights[k] !== undefined)) return { ...n, undo: { label: a.color === null ? 'Grifo removido' : 'Grifo alterado', prev: { highlights: s.highlights } } };
   if (a.type === 'saveVerses') return { ...n, undo: { label: a.on ? 'Versículo salvo' : 'Removido dos salvos', prev: { saved: s.saved } } };
-  if (a.type === 'noteDelete') return { ...n, undo: { label: 'Nota excluída', prev: { notes: s.notes } } };
+  if (a.type === 'noteDelete' && !a.silent) return { ...n, undo: { label: 'Nota excluída', prev: { notes: s.notes } } };
   if (a.type === 'closeTab') return { ...n, undo: { label: 'Aba fechada', prev: { tabs: s.tabs, active: s.active } } };
   if (a.type === 'hlRemove') return { ...n, undo: { label: 'Cor removida', prev: { hlPalette: s.hlPalette, highlights: s.highlights } } };
   return n;
@@ -105,7 +112,11 @@ function base(s: State, a: Action): State {
     case 'settings':
       return { ...s, settings: { ...s.settings, ...a.patch } };
     case 'goto':
-      return { ...s, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, book: a.book, chapter: a.chapter } : t)) };
+      return { ...s, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, book: a.book, chapter: a.chapter, at: undefined } : t)) };
+    case 'tabPos': {
+      const t = s.tabs.find((x) => x.id === a.id);
+      return !t || (t.at ?? 1) === a.at ? s : { ...s, tabs: s.tabs.map((x) => (x.id === a.id ? { ...x, at: a.at } : x)) };
+    }
     case 'tabVersion':
       return { ...s, settings: { ...s.settings, version: a.version }, tabs: s.tabs.map((t) => (t.id === s.active ? { ...t, version: a.version } : t)) };
     case 'newTab': {
@@ -158,7 +169,7 @@ function base(s: State, a: Action): State {
       return { ...s, saved: sv };
     }
     case 'noteDelete':
-      return { ...s, notes: s.notes.filter((n) => n.id !== a.id) };
+      return s.notes.some((n) => n.id === a.id) ? { ...s, notes: s.notes.filter((n) => n.id !== a.id) } : s;
     default:
       return s;
   }
