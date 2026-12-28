@@ -14,6 +14,9 @@ import { sup } from '../lib/linked';
 import { shift, usePresence } from '../lib/anim';
 import { STYLES, STYLE_IDS, StyleId, temaGeg } from '../geg/estilos';
 import { Snake } from '../geg/ui';
+import { HlDemo } from '../components/HlDemo';
+import { HL_ANIMS } from '../components/HlPaint';
+import { BAR_ANIMS } from '../lib/panel';
 import { ColorSheet, isHex, lum } from '../components/ColorSheet';
 import { BOOKS, GROUPS_DIVISION } from '../data/books';
 import { BookColor, BookStyle } from '../components/BookCell';
@@ -138,7 +141,7 @@ function FontSheet({ visible, onClose }: { visible: boolean; onClose: () => void
 type PageId = 'estilo' | 'cores' | 'texto' | 'versiculos' | 'livros' | 'categorias' | 'grifos' | 'fala' | 'app';
 const TITLES: Record<PageId, string> = { estilo: 'Estilo e presets', cores: 'Cores', texto: 'Texto', versiculos: 'Versículos', livros: 'Seletor de livros', categorias: 'Cores dos livros', grifos: 'Grifos', fala: 'Ouvir versículos', app: 'Celular e sobre' };
 /** Páginas em que a prévia do texto ajuda a decidir. */
-const WITH_PREVIEW: PageId[] = ['estilo', 'cores', 'texto', 'versiculos', 'grifos'];
+const WITH_PREVIEW: PageId[] = ['estilo', 'cores', 'texto', 'versiculos'];
 
 /** Ajustes: uma lista curta de assuntos, cada um com o valor atual; tocar abre a página do assunto. */
 export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; backRef: React.MutableRefObject<(() => boolean) | null> }) {
@@ -232,6 +235,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
           <UIText size={17} weight="semi" style={{ marginLeft: 4 }}>{TITLES[P]}</UIText>
         </View>
         {WITH_PREVIEW.includes(P) && <Preview />}
+        {P === 'grifos' && page === 'grifos' && <HlDemo />}
         {(P === 'livros' || P === 'categorias') && (
         <View style={{ marginHorizontal: 20, marginTop: 8, borderRadius: Math.min(theme.r.md, 14), borderWidth: 1, borderColor: theme.line, paddingBottom: 12, overflow: 'hidden' }}>
           <BookGroups sample current={s.bookGroups === 'testamento' ? 0 : 27} />
@@ -491,6 +495,21 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         </>)}
         </>)}
         {P === 'grifos' && (<>
+        <Section title="Animação" />
+        <Row title="Ao grifar" hint={HL_ANIMS.find((a) => a.id === s.hlAnim)?.hint} stack>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {HL_ANIMS.map((a) => <Chip key={a.id} on={s.hlAnim === a.id} label={a.name} onPress={() => set({ hlAnim: a.id })} />)}
+          </View>
+        </Row>
+        {s.hlAnim !== 'nenhuma' && (
+          <Row title="Velocidade" stack>
+            <Segmented value={s.hlSpeed} onChange={(v) => set({ hlSpeed: v })} options={[{ id: 'rapida', label: 'Rápida' }, { id: 'normal', label: 'Normal' }, { id: 'lenta', label: 'Lenta' }]} />
+          </Row>
+        )}
+        <Row title="Painel de cores" hint="Como ele entra quando você toca num versículo" stack>
+          <Segmented value={s.barAnim} onChange={(v) => set({ barAnim: v })} options={BAR_ANIMS.map((a) => ({ id: a.id, label: a.name }))} />
+        </Row>
+        <Section title="Cores" />
         <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
         <Hairline />
         <Row title="Intensidade dos grifos" stack>
@@ -544,7 +563,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.11.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.12.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
         </UIText>
         </>)}
         </ScrollView>

@@ -23,6 +23,7 @@ Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro
 - Seletor de passagem: livro, capítulo, versículo (`versePick`); grupos e separações em `components/BookGroups.tsx`, usado também na prévia.
 - Tudo o que se toca usa `components/Touch.tsx` (nunca `Pressable` direto): realce e leve afundar na hora do toque. Peça tocável tem fundo (`tileBg`), sem borda grossa; texto solto não é botão.
 - O seletor (`components/PassageSheet.tsx`) tem a trilha Livro/Capítulo/Versículo sempre no topo, tocável.
+- Grifar: a cor é pintada atrás do texto (`components/HlPaint.tsx`) e só no fim vira o fundo do próprio texto. Animações do grifo e do painel são opções em Ajustes › Grifos, com demonstração (`HlDemo`). O painel de seleção (`lib/panel.tsx`, `Portal`) passa por cima das abas; selecionar nunca muda o tamanho da leitura.
 - Cada aba guarda o versículo do topo (`tab.at`).
 
 ## Convenções

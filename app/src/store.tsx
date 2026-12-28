@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo } from 'react-native';
+import type { HlAnim, HlSpeed } from './components/HlPaint';
+import type { BarAnim } from './lib/panel';
 import { THEMES, Theme, ACCENTS, RADII, FONT, HL, resolveCats } from './theme';
 import { STYLES, StyleInfo, temaGeg, GegResult } from './geg/estilos';
 import { setMotion } from './lib/anim';
@@ -14,6 +16,9 @@ export interface Settings extends Appearance {
   compare: string[]; // versões exibidas na comparação
   haptics: boolean;
   listen: boolean; // detecção de fala (microfone)
+  hlAnim: HlAnim; // como a cor do grifo chega ao texto
+  hlSpeed: HlSpeed;
+  barAnim: BarAnim; // como o painel de cores entra
   quickHighlight: boolean; // cores de grifo direto na seleção
   listenSens: 0 | 1 | 2; // sensibilidade da fala: normal, alta, máxima
   keepAwake: boolean; // tela acesa durante a leitura
@@ -46,7 +51,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, listenSens: 1, keepAwake: false, versePick: true, layout: DEFAULT_LAYOUT },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, hlAnim: 'caneta', hlSpeed: 'normal', barAnim: 'subir', listenSens: 1, keepAwake: false, versePick: true, layout: DEFAULT_LAYOUT },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},

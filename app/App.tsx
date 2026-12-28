@@ -14,6 +14,7 @@ import { Search } from './src/screens/Search';
 import { NotesScreen } from './src/screens/Notes';
 import { NoteEditor } from './src/screens/NoteEditor';
 import { GegBridge } from './src/geg/ui';
+import { PortalHost } from './src/components/Portal';
 import { UndoToast } from './src/components/UndoToast';
 import { Listener } from './src/components/Listener';
 import { SettingsScreen } from './src/screens/Settings';
@@ -42,13 +43,12 @@ function Shell() {
   const layersRef = useRef<Layer[]>([]);
   layersRef.current = layers;
   const settingsBack = useRef<(() => boolean) | null>(null);
-  const [selecting, setSelecting] = useState(false);
   useEffect(() => { if (state.settings.keepAwake) activateKeepAwakeAsync('leitura').catch(() => {}); else deactivateKeepAwake('leitura').catch(() => {}); return () => { deactivateKeepAwake('leitura').catch(() => {}); }; }, [state.settings.keepAwake]);
 
   const tabAnim = useRef<Record<TabId, Animated.Value>>({ ler: new Animated.Value(1), notas: new Animated.Value(0), ajustes: new Animated.Value(0) }).current;
   const navH = 58 + insets.bottom + 1;
   const navAnim = useRef(new Animated.Value(navH)).current;
-  const navHidden = selecting || layers.length > 0;
+  const navHidden = layers.length > 0;
   useEffect(() => {
     Animated.timing(navAnim, { toValue: navHidden ? 0 : navH, duration: dur(200), easing: EASE_OUT, useNativeDriver: false }).start();
   }, [navHidden, navH]);
@@ -130,7 +130,7 @@ function Shell() {
         style={[StyleSheet.absoluteFill, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
         {id === 'ler' && (
           <Reader onCompare={(r) => push({ name: 'compare', ...r })} onTabs={() => push({ name: 'tabs' })} onSearch={() => push({ name: 'search' })}
-            onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} onLayout={() => push({ name: 'layout' })} setNavHidden={setSelecting} />
+            onOpenRef={(r) => goRef(r, true)} onSaved={() => changeTab('notas')} onLayout={() => push({ name: 'layout' })} navH={navH} covered={active.length > 0 || tab !== 'ler'} />
         )}
         {id === 'notas' && <NotesScreen onOpen={(nid) => push({ name: 'note', id: nid })} onNew={newNote} onGo={(r) => goRef(r)} />}
         {id === 'ajustes' && <SettingsScreen backRef={settingsBack} onLayout={() => push({ name: 'layout' })} />}
@@ -139,7 +139,7 @@ function Shell() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: theme.bg, overflow: 'hidden' }}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
         <Animated.View style={[{ flex: 1 }, baseStyle]} pointerEvents={active.length ? 'none' : 'auto'}>
@@ -161,6 +161,7 @@ function Shell() {
       <Animated.View style={{ height: navAnim, overflow: 'hidden' }}>
         <BottomNav value={tab} onChange={changeTab} />
       </Animated.View>
+      <PortalHost />
     </View>
   );
 }
