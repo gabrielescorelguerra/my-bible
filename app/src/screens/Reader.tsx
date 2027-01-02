@@ -20,7 +20,10 @@ import { Dotted, webLines } from '../components/Dotted';
 import { renderLinked, sup } from '../lib/linked';
 import { useBack } from '../components/ui';
 import { EASE_IN, EASE_OUT, dur } from '../lib/anim';
-import { Reveal, usePanel } from '../lib/panel';
+import { usePanel } from '../lib/panel';
+import { BarAction, SelectionBar, barFrame } from '../components/SelectionBar';
+import { ListenTop } from '../components/ListenSign';
+import { listenLevel } from '../lib/listen';
 import { HlPaint, Paint, paintMs } from '../components/HlPaint';
 import { Portal } from '../components/Portal';
 import { bump, tap } from '../lib/haptics';
@@ -94,6 +97,23 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
     for (const ln of lines) { acc += ln.text.length; if (acc > start) return y0 + ln.y; }
     return y0 + lines[lines.length - 1].y;
   };
+  /** Topo e fim (y) de um versículo, pelas linhas em que ele cai. */
+  const boxOf = (v: number): { top: number; bottom: number } | null => {
+    const pi = paras.findIndex((p) => p.includes(v));
+    const y0 = paraY.current[pi], lines = linesOf(pi);
+    if (pi < 0 || y0 === undefined || !lines?.length) return null;
+    const { text, from } = spans(paras[pi]).find((s) => s.v === v)!;
+    const start = lines.map((l) => l.text).join('').indexOf(text.slice(0, 24), from);
+    if (start < 0) return null;
+    let acc = 0, top = -1, bottom = 0;
+    for (const l of lines) {
+      const end = acc + l.text.length;
+      if (top < 0 && end > start) top = l.y;
+      if (acc < start + text.trimEnd().length) bottom = l.y + l.height;
+      acc = end;
+    }
+    return { top: y0 + top, bottom: y0 + bottom };
+  };
   const numLen = (x: number) => (settings.verseNums === 'ocultos' ? 0 : String(x).length);
   const runFocus = (verse: number, tries = 0) => {
     const y = yOfVerse(verse);
@@ -144,6 +164,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
     const t = setTimeout(() => {
       const y = yOfVerse(v);
       if (y === null) return;
+      if (settings.barStyle === 'junto') return; // o balão já fica ao lado do versículo
       const room = viewH.current - (barH.current - navH) - lh * 2;
       if (y - scrollY.current > room) scroll.current?.scrollTo({ y: y - room + lh, animated: true });
     }, 260);
@@ -151,7 +172,8 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
   }, [sel]);
 
   useBack(sel.length ? () => { setSel([]); setColorsOpen(false); return true; } : null);
-  const toggle = useCallback((v: number) => { tap(); setSel((s) => (s.includes(v) ? s.filter((x) => x !== v) : [...s, v].sort((a, b) => a - b))); }, []);
+  const lastTap = useRef(0);
+  const toggle = useCallback((v: number) => { tap(); lastTap.current = v; setSel((s) => (s.includes(v) ? s.filter((x) => x !== v) : [...s, v].sort((a, b) => a - b))); }, []);
   const keyOf = (v: number) => verseKey(tab.book, tab.chapter, v);
   const fs = settings.fontSize;
   const lh = Math.round(fs * LINE_HEIGHTS[settings.lineHeight]);
@@ -247,6 +269,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
   const quick = state.settings.quickHighlight;
   const selecting = sel.length > 0;
   selectingRef.current = selecting;
+  const kind = settings.barStyle;
   const bar = usePanel(selecting && !covered, settings.barAnim, 300);
   // o painel sai com o conteúdo que tinha, sem encolher no caminho
   const heldSel = useRef<number[]>([]);
@@ -279,8 +302,35 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
   const actionOrder = fixOrder(L?.actions, ACTION_PIECES);
   const hlCurrent = psel.length && psel.every((v) => state.highlights[keyOf(v)] === state.highlights[keyOf(psel[0])]) ? state.highlights[keyOf(psel[0])] : undefined;
 
+  const savedAll = psel.length > 0 && psel.every((v) => state.saved[keyOf(v)] !== undefined);
+  const defs: Record<string, Omit<BarAction, 'id'>> = {
+    mark: { icon: 'mark', label: 'Destacar', fn: () => setColorsOpen((o) => !o), on: colorsOpen },
+    comment: { icon: 'comment', label: 'Comentar', fn: () => setSheet('comment'), on: false },
+    save: { icon: 'bookmark', label: savedAll ? 'Salvo' : 'Salvar', fn: () => { bump(); dispatch({ type: 'saveVerses', keys: sel.map(keyOf), on: !savedAll }); setSel([]); setColorsOpen(false); }, on: savedAll },
+    copy: { icon: 'copy', label: 'Copiar', fn: async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, on: false },
+    compare: { icon: 'rows', label: 'Comparar', fn: () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, on: false },
+    share: { icon: 'share', label: 'Enviar', fn: () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }).catch(() => {}); }, on: false },
+  };
+  const barBody = () => (
+    <SelectionBar kind={kind} open={heldOpen.current || quick} current={hlCurrent} canRemove={heldRemove.current} onColor={highlight}
+      actions={actionOrder.filter((id) => !(L?.actionsOff ?? []).includes(id) && !(id === 'mark' && quick)).map((id) => ({ id, ...defs[id] }))} />
+  );
+  // balão junto ao texto: acima do último versículo tocado se couber na tela; senão, abaixo dele; sempre à vista
+  const [bubbleH, setBubbleH] = useState(112);
+  const bubbleTop = useRef(0);
+  const placed = useMemo(() => {
+    if (kind !== 'junto' || !sel.length) return bubbleTop.current;
+    const box = boxOf(sel.includes(lastTap.current) ? lastTap.current : sel[0]);
+    if (!box) return bubbleTop.current;
+    const from = scrollY.current + 4, to = scrollY.current + viewH.current - bubbleH - 8;
+    const above = box.top - bubbleH - 6;
+    return above >= from ? Math.min(above, to) : Math.max(from, Math.min(box.bottom + 6, to));
+  }, [sel, bubbleH, kind]);
+  bubbleTop.current = placed;
+
+  const listenTop = settings.listen && settings.listenUi === 'topo' && Platform.OS === 'android';
   const topOrder = fixOrder(L?.top, TOP_PIECES);
-  const topOff = (id: string) => !!L?.off.includes(id) || (id === 'search' && !settings.showSearch) || (id === 'tabs' && !settings.showTabs) || (id === 'aa' && !settings.showAa);
+  const topOff = (id: string) => !(id === 'listen' && listenTop) && (!!L?.off.includes(id) || (id === 'search' && !settings.showSearch) || (id === 'tabs' && !settings.showTabs) || (id === 'aa' && !settings.showAa));
   // nome comprido e muitos botões no topo: usa a abreviação em vez de cortar
   const topIcons = topOrder.filter((id) => !['passage', 'version', 'spacer'].includes(id) && !topOff(id)).length;
   const shortTitle = (BOOKS[tab.book].name.length + String(tab.chapter).length + 1) * 9.5 + topIcons * 46 + (topOff('version') ? 0 : 72) + 62 > winW;
@@ -310,7 +360,7 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
         </IconButton>);
       case 'listen': return (
         <IconButton key={id} label={settings.listen ? 'Parar de ouvir' : 'Ouvir versículos'} onPress={() => dispatch({ type: 'settings', patch: { listen: !settings.listen } })}>
-          <Icon name="mic" color={settings.listen ? theme.accent : theme.ink2} active={settings.listen} />
+          {listenTop ? <ListenTop level={listenLevel} /> : <Icon name="mic" color={settings.listen ? theme.accent : theme.ink2} active={settings.listen} />}
         </IconButton>);
       case 'saved': return (
         <IconButton key={id} label="Versículos salvos" onPress={() => { requestNotesMode('salvos'); onSaved(); }}>
@@ -351,6 +401,10 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
             {p.filter((v) => state.comments[keyOf(v)]).map(commentBlock)}
           </View>
         ))}
+        {bar.mounted && kind === 'junto' && (
+          <Animated.View pointerEvents={selecting ? 'auto' : 'none'} onLayout={(e) => setBubbleH(Math.round(e.nativeEvent.layout.height))}
+            style={[barFrame(kind, theme, 0), { top: placed, left: 16, right: 16, zIndex: 5, opacity: bar.v, transform: [{ scale: bar.v.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }]}>{barBody()}</Animated.View>
+        )}
         <Hairline style={{ marginTop: 6 }} />
         <View style={{ flexDirection: 'row', gap: 10, paddingTop: 16 }}>
           <Touch onPress={() => goChapter(-1)} style={{ flex: 1, minHeight: 52, paddingHorizontal: 12, borderRadius: Math.min(theme.r.md, 16), backgroundColor: tileBg(theme), flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -366,59 +420,9 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
 
       {children}
 
-      {bar.mounted && (
+      {bar.mounted && kind !== 'junto' && (
         <Portal>
-        <Animated.View pointerEvents={selecting ? 'auto' : 'none'} onLayout={(e) => { barH.current = e.nativeEvent.layout.height - 40; }} style={[{ position: 'absolute', left: 0, right: 0, bottom: -40 /* sobra para a mola não descolar da borda */, backgroundColor: theme.surface, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: theme.line, borderTopLeftRadius: theme.r.lg, borderTopRightRadius: theme.r.lg, paddingBottom: insets.bottom + 44, elevation: 10, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: -4 } }, bar.style]}>
-          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: theme.line, marginTop: 8 }} />
-          <Reveal open={heldOpen.current || quick}>
-            <View style={{ paddingTop: 10 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 }}>
-                <UIText size={12} weight="semi" color={theme.ink3} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>Grifar</UIText>
-                {heldRemove.current && (
-                  <Touch hitSlop={8} accessibilityLabel="Remover grifo" onPress={() => highlight(null)}
-                    style={{ minHeight: 30, paddingHorizontal: 12, borderRadius: 15, borderWidth: 1, borderColor: theme.line, justifyContent: 'center' }}>
-                    <UIText size={12.5} weight="semi" color={theme.ink2}>Remover grifo</UIText>
-                  </Touch>
-                )}
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 4 }}>
-                {state.hlPalette.map((c, i) => {
-                  const cur = hlCurrent === i;
-                  return (
-                    <Touch key={i} accessibilityLabel={`Grifar: ${c.name}`}
-                      onPress={() => highlight(i)}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingLeft: 8, paddingRight: 14, borderRadius: 21, backgroundColor: hlBg(c.color, theme), borderWidth: cur ? 2 : 1, borderColor: cur ? theme.ink : 'transparent' }}>
-                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c.color, alignItems: 'center', justifyContent: 'center' }}>
-                        {cur && <Icon name="check" size={16} color={lumOf(c.color) > 0.55 ? '#1a1a1a' : '#fff'} strokeWidth={2.6} />}
-                      </View>
-                      <UIText size={13} weight="semi" color={theme.ink} numberOfLines={1} style={{ maxWidth: 96 }}>{c.name || 'Sem nome'}</UIText>
-                    </Touch>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </Reveal>
-          <View style={{ flexDirection: 'row', paddingHorizontal: 8, paddingTop: 8 }}>
-            {actionOrder.filter((id) => !(L?.actionsOff ?? []).includes(id) && !(id === 'mark' && quick)).map((id) => {
-              const savedAll = psel.length > 0 && psel.every((v) => state.saved[keyOf(v)] !== undefined);
-              const defs: Record<string, [any, string, () => void, boolean]> = {
-                mark: ['mark', 'Destacar', () => setColorsOpen((o) => !o), colorsOpen],
-                comment: ['comment', 'Comentar', () => setSheet('comment'), false],
-                save: ['bookmark', savedAll ? 'Salvo' : 'Salvar', () => { bump(); dispatch({ type: 'saveVerses', keys: sel.map(keyOf), on: !savedAll }); setSel([]); setColorsOpen(false); }, savedAll],
-                copy: ['copy', 'Copiar', async () => { try { await Clipboard.setStringAsync(`${selText()}\n— ${selRef} (${versionById(tab.version).code})`); } catch {} setSel([]); }, false],
-                compare: ['rows', 'Comparar', () => { onCompare({ book: tab.book, chapter: tab.chapter, verse: first }); }, false],
-                share: ['share', 'Enviar', () => { Share.share({ message: `${selText()}\n— ${selRef} (${versionById(tab.version).code})` }).catch(() => {}); }, false],
-              };
-              const [icon, label, fn, on] = defs[id];
-              return (
-                <Touch key={id} onPress={fn} accessibilityLabel={label} style={{ flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: theme.r.md, backgroundColor: on ? theme.soft : 'transparent' }}>
-                  <Icon name={icon} size={22} color={on ? theme.accent : theme.ink2} active={on && id === 'save'} />
-                  <UIText size={10.5} weight="med" color={on ? theme.accent : theme.ink2}>{label}</UIText>
-                </Touch>
-              );
-            })}
-          </View>
-        </Animated.View>
+          <Animated.View pointerEvents={selecting ? 'auto' : 'none'} onLayout={(e) => { barH.current = e.nativeEvent.layout.height + (kind === 'ilha' ? insets.bottom + 12 : -40); }} style={[barFrame(kind, theme, insets.bottom), bar.style]}>{barBody()}</Animated.View>
         </Portal>
       )}
 
@@ -432,4 +436,3 @@ export function Reader({ onCompare, onTabs, onSearch, onOpenRef, onSaved, onLayo
   );
 }
 
-const lumOf = (hex: string) => { if (!/^#[0-9a-f]{6}$/i.test(hex)) return 0.5; const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };

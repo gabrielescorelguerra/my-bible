@@ -3,6 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo } from 'react-native';
 import type { HlAnim, HlSpeed } from './components/HlPaint';
 import type { BarAnim } from './lib/panel';
+import type { IconChoice } from './components/Icon';
+import type { BarStyle } from './components/SelectionBar';
+import type { ListenUi } from './components/ListenSign';
 import { THEMES, Theme, ACCENTS, RADII, FONT, HL, resolveCats } from './theme';
 import { STYLES, StyleInfo, temaGeg, GegResult } from './geg/estilos';
 import { setMotion } from './lib/anim';
@@ -19,6 +22,9 @@ export interface Settings extends Appearance {
   hlAnim: HlAnim; // como a cor do grifo chega ao texto
   hlSpeed: HlSpeed;
   barAnim: BarAnim; // como o painel de cores entra
+  barStyle: BarStyle; // formato da barra que aparece ao tocar num versículo
+  iconSet: IconChoice;
+  listenUi: ListenUi; // como o app mostra que está ouvindo
   quickHighlight: boolean; // cores de grifo direto na seleção
   listenSens: 0 | 1 | 2; // sensibilidade da fala: normal, alta, máxima
   keepAwake: boolean; // tela acesa durante a leitura
@@ -51,7 +57,7 @@ const initial = (): State => {
   const id = uid();
   return {
     ready: false,
-    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, hlAnim: 'caneta', hlSpeed: 'normal', barAnim: 'subir', listenSens: 1, keepAwake: false, versePick: true, layout: DEFAULT_LAYOUT },
+    settings: { ...DEFAULT_APPEARANCE, version: 'acf', compare: ['acf', 'ara', 'kjv'], haptics: true, listen: false, quickHighlight: true, hlAnim: 'caneta', hlSpeed: 'normal', barAnim: 'subir', barStyle: 'painel', iconSet: 'auto', listenUi: 'pulso', listenSens: 1, keepAwake: false, versePick: true, layout: DEFAULT_LAYOUT },
     tabs: [{ id, book: 42, chapter: 3, version: 'acf' }],
     active: id,
     highlights: {},

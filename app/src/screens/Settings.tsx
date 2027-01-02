@@ -5,7 +5,9 @@ import { Touch } from '../components/Touch';
 import { useStore } from '../store';
 import { IconButton, UIText, Hairline, Segmented, Sheet } from '../components/ui';
 import { VersionSheet } from '../components/Sheets';
-import { Icon, IconName } from '../components/Icon';
+import { ICON_SETS, Icon, IconChoice, IconName, iconSetOf } from '../components/Icon';
+import { BAR_STYLES } from '../components/SelectionBar';
+import { LISTEN_UIS, ListenDemo } from '../components/ListenSign';
 import { BookGroups, GROUP_MODES } from '../components/BookGroups';
 import { versionById } from '../data/versions';
 import { ACCENTS, CornersId, FONT, LINE_HEIGHTS, LineHeightId, READ_FONTS, ReadFontId, THEMES, THEME_IDS, ThemeId, hlBg, CAT_SCHEMES, legible, resolveCats, tileBg } from '../theme';
@@ -236,6 +238,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         </View>
         {WITH_PREVIEW.includes(P) && <Preview />}
         {P === 'grifos' && page === 'grifos' && <HlDemo />}
+        {P === 'fala' && page === 'fala' && <ListenDemo />}
         {(P === 'livros' || P === 'categorias') && (
         <View style={{ marginHorizontal: 20, marginTop: 8, borderRadius: Math.min(theme.r.md, 14), borderWidth: 1, borderColor: theme.line, paddingBottom: 12, overflow: 'hidden' }}>
           <BookGroups sample current={s.bookGroups === 'testamento' ? 0 : 27} />
@@ -275,6 +278,24 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             );
           })}
         </ScrollView>
+        <Section title="Ícones" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 6 }}>
+          {([{ id: 'auto', name: 'Do estilo', hint: `Agora: ${ICON_SETS.find((x) => x.id === iconSetOf('auto', s.style))!.name}` }, ...ICON_SETS] as { id: IconChoice; name: string; hint: string }[]).map((x) => {
+            const on = s.iconSet === x.id;
+            return (
+              <View key={x.id} style={{ width: '50%', padding: 6 }}>
+                <Touch onPress={() => set({ iconSet: x.id })} accessibilityRole="button" accessibilityLabel={`Ícones ${x.name}`} accessibilityState={{ selected: on }}
+                  style={{ borderRadius: Math.min(theme.r.md, 14), borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.line, padding: on ? 11 : 12 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
+                    {(['book', 'note', 'mark', 'bookmark', 'mic'] as IconName[]).map((n, i) => <Icon key={n} name={n} size={22} color={i ? theme.ink2 : theme.accent} active={!i} set={iconSetOf(x.id, s.style)} />)}
+                  </View>
+                  <UIText size={13} weight={on ? 'semi' : 'med'} color={on ? theme.ink : theme.ink2}>{x.name}</UIText>
+                  <UIText size={11.5} color={theme.ink3} numberOfLines={2} style={{ marginTop: 1, lineHeight: 15, minHeight: 30 }}>{x.hint}</UIText>
+                </Touch>
+              </View>
+            );
+          })}
+        </View>
         <Section title="Presets" />
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
           Combinações prontas de tema, fonte e espaçamento. Agora: <UIText size={12} weight="semi" color={theme.ink2}>{matched ? matched.name : 'Personalizado'}</UIText>
@@ -495,7 +516,18 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
         </>)}
         </>)}
         {P === 'grifos' && (<>
-        <Section title="Animação" />
+        <Section title="Barra de grifar" />
+        <Row title="Formato" hint={BAR_STYLES.find((b) => b.id === s.barStyle)?.hint} stack>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {BAR_STYLES.map((b) => <Chip key={b.id} on={s.barStyle === b.id} label={b.name} onPress={() => set({ barStyle: b.id })} />)}
+          </View>
+        </Row>
+        {s.barStyle !== 'junto' && (
+          <Row title="Como ela entra" stack>
+            <Segmented value={s.barAnim} onChange={(v) => set({ barAnim: v })} options={BAR_ANIMS.map((a) => ({ id: a.id, label: a.name }))} />
+          </Row>
+        )}
+        <Section title="Animação do grifo" />
         <Row title="Ao grifar" hint={HL_ANIMS.find((a) => a.id === s.hlAnim)?.hint} stack>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {HL_ANIMS.map((a) => <Chip key={a.id} on={s.hlAnim === a.id} label={a.name} onPress={() => set({ hlAnim: a.id })} />)}
@@ -506,9 +538,6 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
             <Segmented value={s.hlSpeed} onChange={(v) => set({ hlSpeed: v })} options={[{ id: 'rapida', label: 'Rápida' }, { id: 'normal', label: 'Normal' }, { id: 'lenta', label: 'Lenta' }]} />
           </Row>
         )}
-        <Row title="Painel de cores" hint="Como ele entra quando você toca num versículo" stack>
-          <Segmented value={s.barAnim} onChange={(v) => set({ barAnim: v })} options={BAR_ANIMS.map((a) => ({ id: a.id, label: a.name }))} />
-        </Row>
         <Section title="Cores" />
         <Row title="Cores direto ao selecionar" hint="Ao tocar num versículo, as cores aparecem na hora, sem precisar tocar em “Destacar”">{sw(s.quickHighlight, (v) => set({ quickHighlight: v }))}</Row>
         <Hairline />
@@ -548,11 +577,17 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
           {sw(s.listen && Platform.OS === 'android', (v) => set({ listen: v }))}
         </Row>
         <Hairline />
+        <Row title="Sinal de escuta" hint={LISTEN_UIS.find((x) => x.id === s.listenUi)?.hint} stack>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {LISTEN_UIS.map((x) => <Chip key={x.id} on={s.listenUi === x.id} label={x.name} onPress={() => set({ listenUi: x.id })} />)}
+          </View>
+        </Row>
+        <Hairline />
         <Row title="Sensibilidade" hint="Mais alta aceita erros de pronúncia e de transcrição, e capta melhor quem está longe. Se errar muito, volte para Normal." stack>
           <Segmented<'0' | '1' | '2'> value={String(s.listenSens) as '0' | '1' | '2'} onChange={(v) => set({ listenSens: Number(v) as 0 | 1 | 2 })} options={[{ id: '0', label: 'Normal' }, { id: '1', label: 'Alta' }, { id: '2', label: 'Máxima' }]} />
         </Row>
         <UIText size={12} color={theme.ink3} style={{ paddingHorizontal: 20, paddingBottom: 6, lineHeight: 17 }}>
-          Dica: o aviso “Ouvindo” mostra o volume captado. Se as barras quase não mexem, aproxime o celular de quem fala ou da caixa de som.
+          Toque no sinal para parar de ouvir. Ele cresce com o volume captado: se quase não mexe, aproxime o celular de quem fala ou da caixa de som.
         </UIText>
 
         </>)}
@@ -563,7 +598,7 @@ export function SettingsScreen({ onLayout, backRef }: { onLayout: () => void; ba
 
         <Section title="Sobre" />
         <UIText size={13} color={theme.ink2} style={{ paddingHorizontal: 20, paddingTop: 8, lineHeight: 20 }}>
-          Minha Bíblia · versão 0.12.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Tudo funciona offline.
+          Minha Bíblia · versão 0.13.0{'\n'}Textos: ACF e AA (thiagobodruk/biblia), KJV e ASV (scrollmapper/bible_databases), WEB (TehShrike/world-english-bible, domínio público). Ícones: GEG Design, Lucide (ISC) e Phosphor (MIT). Tudo funciona offline.
         </UIText>
         </>)}
         </ScrollView>

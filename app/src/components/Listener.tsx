@@ -6,6 +6,8 @@ import { Touch } from './Touch';
 import { useStore } from '../store';
 import { UIText } from './ui';
 import { Icon } from './Icon';
+import { ListenSign } from './ListenSign';
+import { listenLevel, pushLevel } from '../lib/listen';
 import { shift, usePresence } from '../lib/anim';
 import { bestRef, SPEECH_HINTS } from '../lib/speech';
 import { loadChapter, Ref, refLabel } from '../data/bible';
@@ -31,7 +33,8 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
   const [sug, setSug] = useState<Ref | null>(null);
   const [recent, setRecent] = useState<Ref[]>([]);
   const [hearing, setHearing] = useState(false);
-  const level = useRef(new Animated.Value(0)).current;
+  const level = listenLevel;
+  const [demo, setDemo] = useState(false); // só na web, para ver o sinal sem microfone
   const shown = useRef<{ k: string; at: number }>({ k: '', at: 0 });
   const lastFull = useRef<{ ref: Ref; at: number } | null>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,11 +63,11 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
   }, [on]);
 
   // na prévia web não há microfone: permite simular uma sugestão (window.__sugerir({book,chapter,verse}))
-  useEffect(() => { if (Platform.OS === 'web') (window as any).__sugerir = (r: Ref) => setSug(r); }, []);
+  useEffect(() => { if (Platform.OS === 'web') Object.assign(window, { __sugerir: (r: Ref) => setSug(r), __ouvir: (x: number) => { setDemo(true); pushLevel(level, x); } }); }, []);
   useSpeechRecognitionEvent('start', () => setHearing(true));
-  useSpeechRecognitionEvent('end', () => { setHearing(false); if (onRef.current) setTimeout(start, 400); });
+  useSpeechRecognitionEvent('end', () => { setHearing(false); pushLevel(level, 0); if (onRef.current) setTimeout(start, 400); });
   useSpeechRecognitionEvent('volumechange', (e) => {
-    Animated.timing(level, { toValue: Math.max(0, Math.min(1, (e.value + 2) / 11)), duration: 120, useNativeDriver: false }).start();
+    pushLevel(level, Math.max(0, Math.min(1, (e.value + 2) / 11)));
   });
   useSpeechRecognitionEvent('error', (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') dispatch({ type: 'settings', patch: { listen: false } }); });
   useSpeechRecognitionEvent('result', (e) => {
@@ -103,17 +106,7 @@ export function Listener({ onOpen }: { onOpen: (r: Ref, newTab: boolean) => void
   const bottom = insets.bottom + 10;
   return (
     <>
-      {on && !sug && (
-        <Touch onPress={() => dispatch({ type: 'settings', patch: { listen: false } })} accessibilityLabel="Ouvindo. Toque para parar"
-          style={{ position: 'absolute', right: 14, bottom: bottom + 64, flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, opacity: hearing ? 1 : 0.55 }}>
-          <Icon name="mic" size={15} color={theme.accent} />
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 14 }}>
-            {[0.35, 0.6, 1, 0.6, 0.35].map((m, i) => (
-              <Animated.View key={i} style={{ width: 3, borderRadius: 2, backgroundColor: theme.accent, height: level.interpolate({ inputRange: [0, 1], outputRange: [3, 3 + 11 * m] }) }} />
-            ))}
-          </View>
-        </Touch>
-      )}
+      {(on || demo) && !sug && <ListenSign kind={state.settings.listenUi} level={level} hearing={hearing || demo} onStop={() => { setDemo(false); dispatch({ type: 'settings', patch: { listen: false }, undo: 'Parei de ouvir' }); }} />}
       {p.mounted && r && (
         <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom, opacity: p.v, transform: [{ translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [shift(24), 0] }) }] }}>
           <View style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, borderRadius: theme.r.lg, paddingTop: 12, elevation: 12, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }}>

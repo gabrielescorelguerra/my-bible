@@ -1,14 +1,50 @@
 import React from 'react';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import { useStore } from '../store';
+import { CHEIO, GEG, LEVE, TOM } from './iconSets';
 
 export type IconName =
   | 'book' | 'note' | 'set' | 'search' | 'tabs' | 'chevDown' | 'back' | 'close' | 'plus' | 'chevL' | 'chevR'
-  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open' | 'bookmark' | 'mic' | 'grip' | 'eye' | 'eyeOff' | 'palette' | 'type' | 'verse' | 'layout' | 'shelf' | 'phone' | 'style';
+  | 'check' | 'copy' | 'share' | 'comment' | 'mark' | 'more' | 'trash' | 'rows' | 'open' | 'bookmark' | 'mic' | 'grip' | 'eye' | 'eyeOff' | 'palette' | 'type' | 'verse' | 'layout' | 'shelf' | 'phone' | 'style' | 'erase';
 
-interface Props { name: IconName; size?: number; color: string; active?: boolean; strokeWidth?: number }
+/** Conjuntos de ícones. 'auto' segue o estilo: Traço no Clássico, GEG nos estilos GEG. */
+export type IconSet = 'traco' | 'geg' | 'leve' | 'duotom' | 'cheio';
+export type IconChoice = 'auto' | IconSet;
+export const ICON_SETS: { id: IconSet; name: string; hint: string }[] = [
+  { id: 'traco', name: 'Traço', hint: 'O desenho original do app' },
+  { id: 'geg', name: 'GEG', hint: 'Os do GEG Design' },
+  { id: 'leve', name: 'Leve', hint: 'Fino, some na leitura' },
+  { id: 'duotom', name: 'Dois tons', hint: 'Traço com cor por dentro' },
+  { id: 'cheio', name: 'Cheio', hint: 'Preenchido, mais fácil de achar' },
+];
+export const iconSetOf = (choice: IconChoice, style: string): IconSet => (choice !== 'auto' ? choice : style === 'classico' ? 'traco' : 'geg');
 
-/** Conjunto B: traço 1,8, pontas arredondadas, ativo com tom por dentro. */
-export function Icon({ name, size = 24, color, active, strokeWidth = 1.8 }: Props) {
+interface Props { name: IconName; size?: number; color: string; active?: boolean; strokeWidth?: number; set?: IconSet /* mostra um conjunto específico (prévia em Ajustes) */ }
+
+/** Ícone do conjunto escolhido em Ajustes. */
+export function Icon({ set, ...p }: Props) {
+  const { state } = useStore();
+  const k = set ?? iconSetOf(state.settings.iconSet, state.settings.style);
+  const { name, size = 24, color, active } = p;
+  if (k === 'traco') return <Traco {...p} />;
+  if (k === 'geg') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path d={GEG[name]} stroke={color} strokeWidth={name === 'more' ? 3 : Math.max(2, p.strokeWidth ?? 2)} strokeLinecap="round" strokeLinejoin="round" fill={active ? color : 'none'} fillOpacity={0.16} />
+      </Svg>
+    );
+  }
+  const [d, tom] = k === 'cheio' ? [CHEIO[name]] : k === 'duotom' ? (active ? [CHEIO[name]] : TOM[name]) : active ? TOM[name] : [LEVE[name]];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 256 256">
+      {tom ? <Path d={tom} fill={color} fillOpacity={0.24} /> : null}
+      <Path d={d} fill={color} />
+    </Svg>
+  );
+}
+
+/** Conjunto original: traço 1,8, pontas arredondadas, ativo com tom por dentro. */
+function Traco({ name, size = 24, color, active, strokeWidth = 1.8 }: Props) {
   const f = active ? { fill: color, fillOpacity: 0.2 } : {};
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' as const };
   let body: React.ReactNode;
@@ -59,6 +95,7 @@ export function Icon({ name, size = 24, color, active, strokeWidth = 1.8 }: Prop
     case 'layout': body = <><Rect {...p} x={5} y={3.5} width={14} height={17} rx={3} /><Path {...p} d="M5 8h14M5 16.5h14" /></>; break;
     case 'shelf': body = <Path {...p} d="M5 5v14M9 5v14M13 5.5l4.5 13M3.5 19.5h17" />; break;
     case 'phone': body = (<><Rect {...p} x={7} y={3} width={10} height={18} rx={2.5} /><Path {...p} d="M11 18h2" /></>); break;
+    case 'erase': body = <Path {...p} d="M13.6 5.2l5.2 5.2a1.6 1.6 0 010 2.3L12.3 19.2H8.6l-3.9-3.9a1.6 1.6 0 010-2.3l6.6-7.8a1.6 1.6 0 012.3 0zM8.3 9.3l6.6 6.6M8.6 19.2h10.9" />; break;
     case 'eye': body = (<><Path {...p} d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z" /><Circle {...p} cx={12} cy={12} r={2.6} /></>); break;
     case 'eyeOff': body = <Path {...p} d="M4 4l16 16M9.8 6.3A9.6 9.6 0 0112 6c5.8 0 9 6 9 6a15 15 0 01-3.1 3.7M6.2 8.2C4.2 9.8 3 12 3 12s3.2 6 9 6c1.4 0 2.6-.3 3.7-.8M10.2 10.2a2.6 2.6 0 003.6 3.6" />; break;
   }

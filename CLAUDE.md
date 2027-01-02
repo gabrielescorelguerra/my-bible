@@ -24,6 +24,9 @@ Estilos: Clássico, Ritmo (marca `#D98242`, como o geg-tracker), Sóbrio (neutro
 - Tudo o que se toca usa `components/Touch.tsx` (nunca `Pressable` direto): realce e leve afundar na hora do toque. Peça tocável tem fundo (`tileBg`), sem borda grossa; texto solto não é botão.
 - O seletor (`components/PassageSheet.tsx`) tem a trilha Livro/Capítulo/Versículo sempre no topo, tocável.
 - Grifar: a cor é pintada atrás do texto (`components/HlPaint.tsx`) e só no fim vira o fundo do próprio texto. Animações do grifo e do painel são opções em Ajustes › Grifos, com demonstração (`HlDemo`). O painel de seleção (`lib/panel.tsx`, `Portal`) passa por cima das abas; selecionar nunca muda o tamanho da leitura.
+- Ícones: sempre `components/Icon.tsx` pelo nome. São cinco conjuntos (`iconSet`): Traço (original do app), GEG (GEG Design + Lucide no que falta), Leve, Dois tons e Cheio (Phosphor). `auto` = Traço no Clássico, GEG nos estilos GEG. Ícone novo entra no `MAP` de `scripts/build_icons.js` (que gera `iconSets.ts`) e no `Traco`.
+- Barra de grifar (`components/SelectionBar.tsx`, `barStyle`): Painel, Compacta, Ilha e Junto ao texto. Os três primeiros ficam no `Portal`; o balão fica dentro da rolagem, ao lado do último versículo tocado, sempre à vista. As ações vêm de `defs` em `Reader.tsx`, iguais em todos.
+- Sinal de escuta (`components/ListenSign.tsx`, `listenUi`): Pulso, Onda, Linha e No topo. O volume é um só (`lib/listen.ts`, sempre com driver nativo). Tocar no sinal para de ouvir, com Desfazer.
 - Cada aba guarda o versículo do topo (`tab.at`).
 
 ## Convenções
